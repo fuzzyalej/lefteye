@@ -223,7 +223,7 @@ extension BlockLayout {
         case .table, .image, .frontMatter:
             surroundingText = text
             if context.isActive {
-                text = context.kind == .image ? text : theme.codeText(.codeText)
+                text = context.kind == .image ? text : theme.codeText(.text)
             } else {
                 hidesText = true
                 if context.kind == .table { text = theme.tableHeaderRow }
@@ -253,6 +253,7 @@ extension BlockLayout {
     private func addCode(language: String?) {
         let code = theme.code
         text = theme.codeText(.codeText)
+        text.symbol = .codeSymbol
         left += code.insetLeft
         let leftLine = code.lineLeft > 0 ? code.lineLeft : code.lineWidth
         let lines = Panel.Lines(top: code.lineWidth, end: code.lineWidth, bottom: code.lineWidth, start: leftLine)

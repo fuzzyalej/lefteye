@@ -198,7 +198,7 @@ extension BlockWriter {
         if isSymbol {
             text.weight = theme.editing.symbolWeight
             text.isItalic = false
-            text.color = .named(.symbol)
+            text.color = .named(base.symbol)
         } else {
             if styles.contains(.strong) { text.weight = max(text.weight, theme.strong.weight) }
             if styles.contains(.emphasis), !isCode { addEmphasis(to: &text, &lines, &slant) }
@@ -226,7 +226,7 @@ extension BlockWriter {
             lines.append(.init(position: position, width: theme.strike.lineWidth, color: style.color(text.color)))
         }
         if !lines.isEmpty { attributes[.drawnLines] = DrawnLines(lines) }
-        if isCode {
+        if isCode, !base.isCode {
             attributes[.inlineCode] = InlineCodeStyle(
                 font: font, style: theme.inlineCode, fill: style.colors[.inlineFill], line: style.colors[.codeLine])
         }
@@ -261,7 +261,10 @@ extension BlockWriter {
             guard offset >= 0, offset < text.length, !text.character(at: offset).isLineBreak,
                 output.attribute(.attachment, at: offset, effectiveRange: nil) == nil
             else { return }
-            output.addAttribute(.kern, value: theme.inlineCode.padX, range: text.rangeOfComposedCharacterSequence(at: offset))
+            let range = text.rangeOfComposedCharacterSequence(at: offset)
+            let tracking = output.attribute(.tracking, at: offset, effectiveRange: nil) as? CGFloat ?? 0
+            output.removeAttribute(.tracking, range: range)
+            output.addAttribute(.kern, value: theme.inlineCode.padX + tracking, range: range)
         }
         output.enumerateAttribute(.inlineCode, in: NSRange(location: 0, length: output.length)) { value, range, _ in
             guard value != nil else { return }

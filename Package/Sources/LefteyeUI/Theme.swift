@@ -275,6 +275,7 @@ extension Theme {
         @Points var altSize: CGFloat
         @WholePoints var altLineHeight: CGFloat
         let altItalic: Bool
+        @Points var altTracking: CGFloat
         @WholePoints var altGap: CGFloat
         let altAlign: Alignment
         @OptionalWholePoints var maxWidth: CGFloat?

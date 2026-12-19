@@ -18,9 +18,9 @@
     "code": "Long lines wrap; the continuation is indented by wrapIndent characters. A tab is tabWidth characters wide. languageLabel: none, corner (top right, in secondary), or frame (in a gap of the top line).",
     "table": "Tables fill the column. Line keys are widths: lineTop and lineBottom for the table, lineHeader under the header, lineRow between rows, lineColumn between columns, lineOuter around the table. lineTop, lineBottom, and lineHeader use strongLine; lineRow, lineColumn, and lineOuter use tableLine. edgePad is the padding at the outer left and right. Numbers use tabular figures. A column whose text is at most shortColumn wide doesn’t wrap if there is room. A word breaks only if it is wider than longWordShare x the table and than the space the other columns leave. If the longest words don’t fit next to each other, the table scrolls sideways, and text wraps at scrollingColumn.",
     "frontMatter": "row: pairs in one wrapping line. stack: label over value. grid: label column, labelWidth wide, then value, with \"columns\" pairs per row.",
-    "image": "Drawn at natural size, up to the column width or maxWidth. The alt text is drawn under the image. An image inside a line is at most inlineHeightShare x the line height high, unless it is alone. The label of an image inside a line is at most inlineLabelShare x columnWidth wide. An HTML width or height is between 1 and htmlSizeLimit x the larger of the column width and the image's natural size. In dark mode, the color imageBackdrop is drawn behind an image with transparent pixels, with the corners of radius, so that dark lines stay visible.",
+    "image": "Drawn at natural size, up to the column width or maxWidth. The alt text is drawn under the image, with altTracking instead of the body tracking. An image inside a line is at most inlineHeightShare x the line height high, unless it is alone. The label of an image inside a line is at most inlineLabelShare x columnWidth wide. An HTML width or height is between 1 and htmlSizeLimit x the larger of the column width and the image's natural size. In dark mode, the color imageBackdrop is drawn behind an image with transparent pixels, with the corners of radius, so that dark lines stay visible.",
     "rule": "width null is the full column. dots draws dotCount dots.",
-    "editing": "markers \"gutter\": block symbols (#, -, 1., - [ ]) hang to the left so that they end where the text starts, and the text doesn’t move. Inline symbols (**, *, ~~, `, []()) take space in the line. All symbols use the symbol color.",
+    "editing": "markers \"gutter\": block symbols (#, -, 1., - [ ]) hang to the left so that they end where the text starts, and the text doesn’t move. Inline symbols (**, *, ~~, `, []()) take space in the line. All symbols use the symbol color, except in code blocks, where they use codeSymbol so that they stay readable on codeFill.",
     "window": "lineWidth is the line under the title bar of a scrolled page. minWidth and minHeight are the smallest size of the page. These values don’t grow with the text size.",
     "direction": "For right-to-left text, left and right change places: markers, checkboxes, indents, quote bars, callout titles, and hanging symbols. A quote or callout takes the direction of its first block with text. Code is always left to right.",
     "calloutIcons": "SF Symbols: note info.circle.fill, tip lightbulb.fill, important exclamationmark.bubble.fill, warning exclamationmark.triangle.fill, caution exclamationmark.octagon.fill."
@@ -170,7 +170,7 @@
         "shortColumn": 120, "scrollingColumn": 240, "longWordShare": 0.5
       },
       "image": {
-        "radius": 8, "lineWidth": 0, "altSize": 14, "altLineHeight": 20, "altItalic": false, "altGap": 9,
+        "radius": 8, "lineWidth": 0, "altSize": 14, "altLineHeight": 20, "altItalic": false, "altTracking": 0, "altGap": 9,
         "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -193,6 +193,7 @@
           "text": "#1B1C1F",
           "codeFill": "#F1F2F5",
           "codeText": "#1B1C1F",
+          "codeSymbol": "#68686A",
           "codeLine": "#DDDFE5",
           "inlineFill": "#F1F2F5",
           "inlineText": "#1B1C1F",
@@ -234,6 +235,7 @@
           "text": "#E6E7EA",
           "codeFill": "#202227",
           "codeText": "#E6E7EA",
+          "codeSymbol": "#939497",
           "codeLine": "#34373E",
           "inlineFill": "#202227",
           "inlineText": "#E6E7EA",
@@ -361,7 +363,7 @@
         "shortColumn": 136, "scrollingColumn": 272, "longWordShare": 0.5
       },
       "image": {
-        "radius": 0, "lineWidth": 0, "altSize": 16, "altLineHeight": 24, "altItalic": true, "altGap": 10,
+        "radius": 0, "lineWidth": 0, "altSize": 16, "altLineHeight": 24, "altItalic": true, "altTracking": 0, "altGap": 10,
         "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -384,6 +386,7 @@
           "text": "#1D251F",
           "codeFill": "#EFF3EC",
           "codeText": "#1D251F",
+          "codeSymbol": "#666D67",
           "codeLine": "#C2CBBE",
           "inlineFill": "#EFF3EC",
           "inlineText": "#1D251F",
@@ -425,6 +428,7 @@
           "text": "#DBE3DA",
           "codeFill": "#151C18",
           "codeText": "#DBE3DA",
+          "codeSymbol": "#808781",
           "codeLine": "#36413A",
           "inlineFill": "#151C18",
           "inlineText": "#DBE3DA",
@@ -552,7 +556,7 @@
         "shortColumn": 104, "scrollingColumn": 208, "longWordShare": 0.5
       },
       "image": {
-        "radius": 3, "lineWidth": 1, "altSize": 12.5, "altLineHeight": 18, "altItalic": false, "altGap": 6,
+        "radius": 3, "lineWidth": 1, "altSize": 12.5, "altLineHeight": 18, "altItalic": false, "altTracking": 0, "altGap": 6,
         "altAlign": "left", "maxWidth": 600, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -575,6 +579,7 @@
           "text": "#16202A",
           "codeFill": "#F3F6F8",
           "codeText": "#16202A",
+          "codeSymbol": "#61676E",
           "codeLine": "#CDD6DD",
           "inlineFill": "#F3F6F8",
           "inlineText": "#16202A",
@@ -616,6 +621,7 @@
           "text": "#DCE5EA",
           "codeFill": "#172228",
           "codeText": "#DCE5EA",
+          "codeSymbol": "#939BA0",
           "codeLine": "#31414A",
           "inlineFill": "#172228",
           "inlineText": "#DCE5EA",
@@ -743,7 +749,7 @@
         "shortColumn": 112, "scrollingColumn": 224, "longWordShare": 0.5
       },
       "image": {
-        "radius": 0, "lineWidth": 1, "altSize": 14, "altLineHeight": 22, "altItalic": false, "altGap": 5,
+        "radius": 0, "lineWidth": 1, "altSize": 14, "altLineHeight": 22, "altItalic": false, "altTracking": 0, "altGap": 5,
         "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -766,6 +772,7 @@
           "text": "#17265F",
           "codeFill": "#E6ECF9",
           "codeText": "#17265F",
+          "codeSymbol": "#5B6792",
           "codeLine": "#8D9BC8",
           "inlineFill": "#E6ECF9",
           "inlineText": "#7A4300",
@@ -807,6 +814,7 @@
           "text": "#E3E9FB",
           "codeFill": "#101D57",
           "codeText": "#E3E9FB",
+          "codeSymbol": "#828BB0",
           "codeLine": "#5467B4",
           "inlineFill": "#101D57",
           "inlineText": "#8FE3E8",
@@ -934,7 +942,7 @@
         "shortColumn": 128, "scrollingColumn": 256, "longWordShare": 0.5
       },
       "image": {
-        "radius": 18, "lineWidth": 0, "altSize": 15, "altLineHeight": 22, "altItalic": false, "altGap": 10,
+        "radius": 18, "lineWidth": 0, "altSize": 15, "altLineHeight": 22, "altItalic": false, "altTracking": 0, "altGap": 10,
         "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -957,6 +965,7 @@
           "text": "#2B241B",
           "codeFill": "#C9C0B1",
           "codeText": "#2B241B",
+          "codeSymbol": "#4D463C",
           "codeLine": "#AEA392",
           "inlineFill": "#C0B6A6",
           "inlineText": "#2B241B",
@@ -998,6 +1007,7 @@
           "text": "#CBB79C",
           "codeFill": "#221B14",
           "codeText": "#CBB79C",
+          "codeSymbol": "#9E8E78",
           "codeLine": "#3D3226",
           "inlineFill": "#30261B",
           "inlineText": "#CBB79C",
@@ -1123,7 +1133,7 @@
         "shortColumn": 128, "scrollingColumn": 256, "longWordShare": 0.5
       },
       "image": {
-        "radius": 6, "lineWidth": 2, "altSize": 16, "altLineHeight": 26, "altItalic": false, "altGap": 12,
+        "radius": 6, "lineWidth": 2, "altSize": 16, "altLineHeight": 26, "altItalic": false, "altTracking": 0, "altGap": 12,
         "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -1146,6 +1156,7 @@
           "text": "#0E0E10",
           "codeFill": "#F0F1F3",
           "codeText": "#0E0E10",
+          "codeSymbol": "#484849",
           "codeLine": "#75787F",
           "inlineFill": "#E1E3E7",
           "inlineText": "#0E0E10",
@@ -1187,6 +1198,7 @@
           "text": "#FFFFFF",
           "codeFill": "#1A1B1E",
           "codeText": "#FFFFFF",
+          "codeSymbol": "#C2C2C2",
           "codeLine": "#8B8F98",
           "inlineFill": "#303237",
           "inlineText": "#FFFFFF",
@@ -1314,7 +1326,7 @@
         "shortColumn": 116, "scrollingColumn": 232, "longWordShare": 0.5
       },
       "image": {
-        "radius": 0, "lineWidth": 0, "altSize": 13, "altLineHeight": 19, "altItalic": false, "altGap": 9,
+        "radius": 0, "lineWidth": 0, "altSize": 13, "altLineHeight": 19, "altItalic": false, "altTracking": 0, "altGap": 9,
         "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -1337,6 +1349,7 @@
           "text": "#131315",
           "codeFill": "#1B1B1E",
           "codeText": "#EDEDEF",
+          "codeSymbol": "#8E8E93",
           "codeLine": "#BFC0C4",
           "inlineFill": "#E0E0E3",
           "inlineText": "#131315",
@@ -1378,6 +1391,7 @@
           "text": "#F1F1F2",
           "codeFill": "#121214",
           "codeText": "#EDEDEF",
+          "codeSymbol": "#A4A4A6",
           "codeLine": "#4D4E54",
           "inlineFill": "#38383C",
           "inlineText": "#F1F1F2",
@@ -1505,7 +1519,7 @@
         "shortColumn": 124, "scrollingColumn": 248, "longWordShare": 0.5
       },
       "image": {
-        "radius": 0, "lineWidth": 1, "altSize": 15, "altLineHeight": 23, "altItalic": false, "altGap": 10,
+        "radius": 0, "lineWidth": 1, "altSize": 15, "altLineHeight": 23, "altItalic": false, "altTracking": 0, "altGap": 10,
         "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
       },
       "frontMatter": {
@@ -1528,6 +1542,7 @@
           "text": "#2C1F22",
           "codeFill": "#F9E6E4",
           "codeText": "#2C1F22",
+          "codeSymbol": "#746566",
           "codeLine": "#D9BEBC",
           "inlineFill": "#F9E6E4",
           "inlineText": "#2C1F22",
@@ -1569,6 +1584,7 @@
           "text": "#F0DFDE",
           "codeFill": "#2B1D21",
           "codeText": "#F0DFDE",
+          "codeSymbol": "#958687",
           "codeLine": "#55404A",
           "inlineFill": "#2B1D21",
           "inlineText": "#F0DFDE",

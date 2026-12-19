@@ -17,6 +17,7 @@ struct TextStyle: Hashable {
     var color: Color
     var isHeading = false
     var isCode = false
+    var symbol = ColorName.symbol
     var hasTabularFigures = false
     var underline: CGFloat = 0
     var underlineOffset: CGFloat = 0
@@ -100,6 +101,6 @@ extension Theme {
     var placeholderText: TextStyle {
         TextStyle(
             family: fonts.label, size: image.altSize, lineHeight: image.altLineHeight, weight: body.weight, isItalic: image.altItalic,
-            tracking: body.tracking, color: .named(.secondary))
+            tracking: image.altTracking, color: .named(.secondary))
     }
 }

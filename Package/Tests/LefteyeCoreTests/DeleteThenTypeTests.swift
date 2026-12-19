@@ -223,3 +223,26 @@ let headerRows = [
         #expect(typedOver(Self.source, (0, start), (3, 2), active: 0) == "> Zedxt")
     }
 }
+
+@MainActor @Suite struct SelectionsStartingAfterAnActiveCalloutHeaderTests {
+    private static let source = "> [!NOTE]\n> body\n\nNext"
+
+    @Test(arguments: [9, 10, 11])
+    func deletingKeepsTheCallout(start: Int) {
+        let typing = Typing(Self.source, active: 0)
+        _ = typing.replace((0, start), (1, 2), with: "")
+        #expect(typing.model.source == "> [!NOTE]\n> xt")
+    }
+
+    @Test(arguments: [9, 10, 11])
+    func typingOverKeepsTheCallout(start: Int) {
+        #expect(typedOver(Self.source, (0, start), (1, 2), active: 0) == "> [!NOTE]\n> Zedxt")
+    }
+
+    @Test(arguments: [9, 10, 11])
+    func typingAfterDeletingKeepsTheCallout(start: Int) {
+        let result = deletedThenTyped(Self.source, (0, start), (1, 2), active: 0)
+        #expect(result.typed == "> [!NOTE]\n> Zedxt")
+        #expect(PageModel(source: result.typed).blocks.map(\.block) == PageModel(source: typedOver(Self.source, (0, start), (1, 2), active: 0)).blocks.map(\.block))
+    }
+}

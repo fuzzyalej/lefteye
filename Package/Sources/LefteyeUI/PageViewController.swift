@@ -11,6 +11,14 @@ public final class PageViewController: NSViewController {
     private var baseTheme: Theme
     private var zoom = Zoom.standard
 
+    public var theme: Theme {
+        get { baseTheme }
+        set {
+            baseTheme = newValue
+            restyle()
+        }
+    }
+
     public convenience init(model: PageModel, theme: Theme, baseURL: URL?, imageLoader: (any ImageLoader)? = nil) {
         let images = imageLoader.map { ImageStore(folder: baseURL, loader: $0) } ?? ImageStore(folder: baseURL)
         self.init(model: model, theme: theme, baseURL: baseURL, images: images)
@@ -72,15 +80,19 @@ public final class PageViewController: NSViewController {
     private func addTitleLine() {
         titleLine.boxType = .custom
         titleLine.borderWidth = 0
-        titleLine.fillColor = page.color(.windowLine)
-        let height = page.theme.window.lineWidth
-        titleLine.frame = NSRect(x: 0, y: view.bounds.maxY - height, width: view.bounds.width, height: height)
         titleLine.autoresizingMask = [.width, .minYMargin]
         titleLine.isHidden = true
+        styleTitleLine()
         view.addSubview(titleLine)
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(
             self, selector: #selector(pageDidScroll), name: NSView.boundsDidChangeNotification, object: scrollView.contentView)
+    }
+
+    private func styleTitleLine() {
+        titleLine.fillColor = page.color(.windowLine)
+        let height = page.theme.window.lineWidth
+        titleLine.frame = NSRect(x: 0, y: view.bounds.maxY - height, width: view.bounds.width, height: height)
     }
 
     @objc private func pageDidScroll(_ notification: Notification) {
@@ -105,11 +117,32 @@ extension PageViewController: NSMenuItemValidation {
     private func use(_ zoom: Zoom) {
         guard zoom != self.zoom else { return }
         self.zoom = zoom
-        keepingTopInPlace {
+        restyle()
+    }
+
+    private func restyle() {
+        let selection = textView.selectedRanges
+        keepingTopLineInPlace {
             page.use(zoom == .standard ? baseTheme : baseTheme.scaled(by: zoom.scale))
             textView.useTheme()
+            textView.selectedRanges = selection
             textView.settleHeight()
         }
+        guard isViewLoaded else { return }
+        scrollView.backgroundColor = page.color(.page)
+        styleTitleLine()
+    }
+
+    private func keepingTopLineInPlace(_ change: () -> Void) {
+        guard isViewLoaded, let layoutManager = textView.textLayoutManager else { return change() }
+        let origin = textView.textContainerOrigin.y
+        let top = scrollView.contentView.bounds.minY - origin
+        guard top > 0, let anchor = TopAnchor(at: top, in: layoutManager, storage: page.storage, laysOutEverything: textView.canSettleHeight) else { return change() }
+        change()
+        let newOrigin = textView.textContainerOrigin.y
+        guard let y = anchor.position(in: layoutManager, storage: page.storage) else { return }
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: (y + newOrigin).rounded()))
+        scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 
     private func keepingTopExactlyInPlace(_ change: () -> Void) {

@@ -51,10 +51,11 @@ struct EditableBlock {
     func outsideItsPrefix(_ offset: Int) -> Int {
         guard shown.isActive, !keepsItsFence, 0 < offset, offset < content.lowerBound else { return offset }
         let isCallout = containers.contains { if case .callout = $0 { true } else { false } }
-        guard isCallout, let header = (0..<(content.lowerBound - 1)).first(where: { units[$0] == 0x5B && units[$0 + 1] == 0x21 }) else {
+        guard isCallout, let header = (0..<(content.lowerBound - 1)).first(where: { units[$0] == 0x5B && units[$0 + 1] == 0x21 }),
+              let close = units[header..<content.lowerBound].firstIndex(of: 0x5D) else {
             return content.lowerBound
         }
-        return offset <= header ? header : offset
+        return offset <= header ? header : offset > close ? content.lowerBound : offset
     }
 
     var keepsItsFence: Bool { if case .code = kind { true } else { kind == .frontMatter } }

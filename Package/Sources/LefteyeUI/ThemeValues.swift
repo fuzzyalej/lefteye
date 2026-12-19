@@ -73,7 +73,7 @@ struct ThemeColor: Decodable, Equatable, Sendable {
 }
 
 enum ColorName: String, CaseIterable, CodingKey, Decodable, Sendable {
-    case page, text, codeFill, codeText, codeLine, inlineFill, inlineText
+    case page, text, codeFill, codeText, codeSymbol, codeLine, inlineFill, inlineText
     case tableHeaderFill, tableHeaderText, tableStripe, quoteFill, secondary, symbol, link, caret
     case heading, headingMinor, headingFill, headingOnFill, quoteText, quoteLine, tableLine, strongLine, hairline
     case marker, checkboxLine, checkboxFill, checkboxMark, imageLine, imageBackdrop, selection, windowTitle, windowLine

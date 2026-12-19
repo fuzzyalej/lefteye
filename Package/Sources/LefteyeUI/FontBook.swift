@@ -36,8 +36,8 @@ final class FontBook {
         }
         if request.slant != 0 {
             let shear = tan(request.slant * .pi / 180)
-            let matrix = AffineTransform(m11: request.size, m12: 0, m21: shear * request.size, m22: request.size, tX: 0, tY: 0)
-            return NSFont(descriptor: descriptor, textTransform: matrix) ?? .systemFont(ofSize: request.size)
+            var matrix = CGAffineTransform(a: 1, b: 0, c: shear, d: 1, tx: 0, ty: 0)
+            return CTFontCreateWithFontDescriptor(descriptor as CTFontDescriptor, request.size, &matrix) as NSFont
         }
         return NSFont(descriptor: descriptor, size: request.size) ?? .systemFont(ofSize: request.size)
     }
