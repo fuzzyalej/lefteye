@@ -6,6 +6,9 @@ import UniformTypeIdentifiers
 public final class MarkdownDocument: NSDocument {
     private(set) var source = SourceText(data: Data())
     private(set) var model = PageModel(source: "")
+    private var pendingReload: Task<Void, Never>?
+    private var outsideChangeIsUncounted = false
+    var fileSettleTime = Duration.milliseconds(200)
 
     public nonisolated static let markdownType = "net.daringfireball.markdown"
     public nonisolated static let plainTextType = UTType.plainText.identifier
@@ -46,6 +49,70 @@ public final class MarkdownDocument: NSDocument {
                 throw NotRepresentableText(document: self)
             }
         }
+    }
+
+    var hasUnsavedEdits: Bool { isDocumentEdited || hasUnautosavedChanges }
+    var isReloading: Bool { pendingReload != nil }
+
+    public nonisolated override func presentedItemDidChange() {
+        Task { @MainActor [weak self] in self?.fileDidChange() }
+    }
+
+    func fileDidChange() {
+        pendingReload?.cancel()
+        pendingReload = nil
+        guard !hasUnsavedEdits else { return super.presentedItemDidChange() }
+        let delay = fileSettleTime
+        pendingReload = Task { [weak self] in
+            guard (try? await Task.sleep(for: delay)) != nil else { return }
+            self?.reloadChangedFile()
+        }
+    }
+
+    func reloadChangedFile() {
+        pendingReload = nil
+        guard !hasUnsavedEdits else { return super.presentedItemDidChange() }
+        guard let url = fileURL, let page else { return }
+        guard !page.textView.hasMarkedText(), (undoManager?.groupingLevel ?? 0) == 0 else { return fileDidChange() }
+        guard let (data, date) = readChangedFile(at: url) else { return }
+        let source = SourceText(data: data)
+        guard Self.isText(source) else { return }
+        self.source = source
+        outsideChangeIsUncounted = true
+        let update = inOwnUndoGroup { page.textView.showChangedFile(source.text) }
+        if update != .inPlace { outsideChangeIsUncounted = false }
+        model.forgetChanges()
+        if let date { fileModificationDate = date }
+        updateChangeCount(.changeCleared)
+    }
+
+    public override func updateChangeCount(_ change: NSDocument.ChangeType) {
+        guard change == .changeDone, outsideChangeIsUncounted else { return super.updateChangeCount(change) }
+        outsideChangeIsUncounted = false
+        guard let undoManager, !undoManager.isUndoing, !undoManager.isRedoing,
+            undoManager.undoActionName == PageTextView.outsideChangeActionName
+        else { return super.updateChangeCount(change) }
+        super.updateChangeCount(.changeCleared)
+    }
+
+    private func inOwnUndoGroup(_ change: () -> FileUpdate) -> FileUpdate {
+        guard let undoManager, undoManager.groupsByEvent else { return change() }
+        undoManager.groupsByEvent = false
+        defer { undoManager.groupsByEvent = true }
+        return change()
+    }
+
+    private func readChangedFile(at url: URL) -> (Data, Date?)? {
+        let known = fileModificationDate
+        var read: (Data, Date?)?
+        var error: NSError?
+        NSFileCoordinator(filePresenter: self).coordinate(readingItemAt: url, options: [], error: &error) { url in
+            let fresh = URL(fileURLWithPath: url.path)
+            let date = try? fresh.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            guard date == nil || date != known, let data = try? Data(contentsOf: fresh) else { return }
+            read = (data, date)
+        }
+        return read
     }
 
     func convertToUTF8() {

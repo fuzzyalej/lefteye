@@ -25,6 +25,7 @@ public struct Theme: Decodable, Sendable {
     let frontMatter: FrontMatter
     let rule: Rule
     let editing: Editing
+    let changes: Changes
     let window: Window
     let colors: Appearances
 }
@@ -335,6 +336,15 @@ extension Theme {
         let symbolWeight: Int
         @HalfPoints var caretWidth: CGFloat
         let blockFill: Bool
+    }
+
+    struct Changes: Decodable, Sendable {
+        @HalfPoints var barWidth: CGFloat
+        @WholePoints var barOffset: CGFloat
+        @Points var barRadius: CGFloat
+        @HalfPoints var removalSize: CGFloat
+        let holdTime: Double
+        let fadeTime: Double
     }
 
     struct Window: Decodable, Sendable {

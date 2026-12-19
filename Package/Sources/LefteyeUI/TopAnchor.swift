@@ -32,6 +32,17 @@ struct TopAnchor {
         share = lead < 0 ? nil : lead / max(1, bounds.height)
     }
 
+    private init(offset: Int, lead: CGFloat, share: CGFloat?, laysOutEverything: Bool) {
+        self.offset = offset
+        self.lead = lead
+        self.share = share
+        self.laysOutEverything = laysOutEverything
+    }
+
+    func moved(to offset: Int) -> TopAnchor {
+        TopAnchor(offset: offset, lead: lead, share: share, laysOutEverything: laysOutEverything)
+    }
+
     private static func laidOutFragment(at top: CGFloat, in layoutManager: NSTextLayoutManager) -> NSTextLayoutFragment? {
         guard let viewport = layoutManager.textViewportLayoutController.viewportRange else { return nil }
         var found: NSTextLayoutFragment?

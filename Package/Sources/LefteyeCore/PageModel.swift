@@ -47,6 +47,10 @@
         return result
     }
 
+    public func forgetChanges() {
+        changes = SourceChanges()
+    }
+
     func appendPart(_ part: LoadedPart) -> [PageChange] {
         version += 1
         return page.append(part)

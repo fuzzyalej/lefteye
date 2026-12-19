@@ -39,6 +39,17 @@ import Testing
         }
     }
 
+    @Test(arguments: Theme.all.map(\.id)) func changeMarksStandOutFromThePage(id: String) throws {
+        let theme = try #require(Theme.all.first { $0.id == id })
+        for (mode, colors) in [("light", theme.colors.light), ("dark", theme.colors.dark)] {
+            for name in [ColorName.changeMark, .removalMark] {
+                #expect(contrast(colors[name], colors[.page]) >= 3, "\(theme.name) \(mode): \(name) is \(contrast(colors[name], colors[.page]))")
+            }
+        }
+        #expect(theme.changes.barWidth > 0 && theme.changes.removalSize > 0 && theme.changes.fadeTime > 0)
+        #expect(theme.changes.barOffset + theme.changes.barWidth < theme.layout.narrowMargin)
+    }
+
     private func readablePairs(_ theme: Theme, _ colors: Theme.Colors) -> [(String, ThemeColor, ThemeColor)] {
         let page = colors[.page]
         let code = theme.code.fill ? colors[.codeFill] : page

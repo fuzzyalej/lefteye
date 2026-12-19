@@ -164,7 +164,7 @@ The page draws both kinds as an `InlineImage` attachment, with the same [loading
 | `source`, `blocks`, `activeIndex`, `cursor` | The current state. While a large file loads, `source` is the loaded part only. |
 | `init(opening:)`, `reopen(_:)` | Open or reread a file, in parts if it's large. See [Staged opening](#staged-opening). |
 | `wholeSource`, `isLoading` | The whole file, including the part that isn't loaded yet, and whether loading still runs. |
-| `changes` | The tracked edit ranges since the file was read. See [Mixed line endings](#mixed-line-endings). |
+| `changes`, `forgetChanges()` | The tracked edit ranges since the file was read, and a reset after an outside change is read. See [Mixed line endings](#mixed-line-endings). |
 | `activate(at:)` | Makes the block at a source offset active, or deactivates with `nil`. A blank position gets an empty paragraph block to type in. |
 | `edits(replacing:_:with:)` | Turns a selection between two display positions, and the text that replaces it, into source edits and a cursor. |
 | `apply(_:cursor:)` | Applies source edits. Returns the page changes and the inverse edits for undo. |
@@ -236,7 +236,59 @@ A large file opens in parts, so the first screen shows fast and you can type whi
 
 You can edit, undo, and save while a file loads. Saving writes `wholeSource`, so the saved file is always complete. Actions that need the whole file, such as Select All, Copy or Cut to the end, and every find action, first call `loadRest()`, which loads the rest at once.
 
-Revert to Saved, and any reread of an open file, goes through `PageTextView.replaceSource(with:)`. It stops loading and restyling, calls `PageModel.reopen(_:)` to return to the staged state, rebuilds the storage once, clears undo, and starts loading again. A reread is as fast as a fresh open.
+Revert to Saved goes through `PageTextView.replaceSource(with:)`. It stops loading and restyling, calls `PageModel.reopen(_:)` to return to the staged state, rebuilds the storage once, clears undo, and starts loading again. A reread is as fast as a fresh open. A change made by another app usually takes a shorter path. See [Live files](#live-files).
+
+## Live files
+
+When another app changes an open file, Lefteye updates the page in place, keeps the scroll position, and marks what changed.
+
+### Detection
+
+`MarkdownDocument` is an `NSFilePresenter`, through `NSDocument`. It overrides `presentedItemDidChange()`, which macOS calls for coordinated writes and for plain writes, including an atomic replace: `vim`, VS Code, `git checkout`, `mv`, and `echo >>`.
+
+1. The call arrives on a background queue. The document moves to the main actor.
+1. **Unsaved edits.** If the document has unsaved or unautosaved changes, it calls `super`, so `NSDocument` keeps its standard conflict handling: it asks which version to keep when it saves. Lefteye never drops your edits.
+1. **No unsaved edits.** The document waits 200 ms, and each new call restarts the wait, so a burst of writes reloads once. Then it reads the file with an `NSFileCoordinator` and gets its modification date.
+1. If the file is gone, or isn't text anymore, the page stays as it is. Otherwise the document keeps the new `SourceText`, so a save keeps the new encoding and line endings, and sets `fileModificationDate`, so the next save doesn't report a conflict.
+1. While an input method is composing text, or while the undo manager has an open group, the reload waits. An open group can hold an edit that `NSDocument` hasn't counted yet.
+
+`NSDocument` itself reverts on some coordinated writes, and that path clears undo. Lefteye doesn't call `super` for a document without unsaved edits, so every reload takes the path below.
+
+A rename or a move to the Trash goes through `NSDocument`'s `presentedItemDidMove(to:)`, which updates the window title. A deleted file leaves the page as it is. The next edit autosaves it again at the same path.
+
+### The source diff
+
+`SourceDifference` in `LefteyeCore` compares the old and new source, both with `\n` line endings, by line:
+
+1. It skips the common start and end, by bytes, and moves both cut points to line starts.
+1. It gives each line in the middle a number, so equal lines compare as equal numbers, and runs the standard library's Myers diff on the numbers.
+1. It returns hunks, with an old and a new UTF-16 range each, and the matching `SourceEdit` values. A moved block is a removal and an insertion.
+
+The diff is a **rewrite** when more than half of the text changed, or when the middle is too costly to compare: its line count times the changed lines is over 100 million. In a Debug build, a 60,000-line file compares in under a millisecond with one changed line, and in under a second with 52 changes spread through it.
+
+### Applying the change
+
+`PageTextView.showChangedFile(_:)` does one of three things:
+
+| Result | When | What happens |
+|---|---|---|
+| `unchanged` | The text is the same, for example after Lefteye's own save | Nothing. |
+| `rebuilt` | A rewrite, or the file is still loading | `replaceSource(with:)`, as in [Staged opening](#staged-opening). |
+| `inPlace` | Everything else | The steps below. |
+
+1. It applies the hunks' edits as one step through `PageModel.apply`, the same path as Replace All. Unchanged blocks are reused. Then `AttributedPage.apply` writes only the changed blocks, and a reparse follows 50 ms later.
+1. **Scroll position.** Before the change, it finds the line at the top of the window as a `TopAnchor` and converts it to a source offset. After the change, it moves that offset through the diff and scrolls the same line back to the same place. If the top block changed, the window keeps the start of its new text there.
+1. **Cursor.** If the selection is in a block that didn't change, it moves with its text, and an active block stays active. Otherwise the caret goes to the start of the changed text, and no block is active.
+1. **Undo.** The outside change is one undo step with `activates` off, so your earlier undo steps stay valid. The **Edit** menu shows it as **Undo Change from Another App**. The first Undo reverts the outside change and makes the document edited.
+1. **Change count.** `NSDocument` counts each closed top-level undo group as a change, sometimes at once and sometimes later, through a deferred notification. So the document registers the step with `groupsByEvent` off, which gives the step its own top-level group, never shared with an edit of yours. Then `MarkdownDocument.updateChangeCount(_:)` turns the next `.changeDone` into `.changeCleared` only if the group on top of the undo stack at that moment is the outside change. An edit of yours registers its own group first, so it's on top when `NSDocument` counts it, and the document stays edited. If the count for the outside change never arrives, nothing else is cleared.
+1. **Marks.** `SourceDifference.marks(in:)` returns `ChangeMark` values in source offsets: `changed` for the blocks a hunk touches, and `removed` at the start of the block after a hunk that removed text and touches no block. Blank lines get no mark.
+1. **VoiceOver.** The page posts an announcement: "The file changed in another app."
+
+### Change marks
+
+The text view draws the marks in `drawBackground(in:)`, in the left margin, from the theme's `changes` section and its `changeMark` and `removalMark` colors. A bar runs from the first to the last text line of each changed fragment. A dot sits halfway between the block above and the block below.
+
+The marks show for `holdTime` seconds, then fade out over `fadeTime` seconds through a display link, which redraws only the margin. Any edit removes them at once, because their offsets would no longer match the source. A new outside change replaces them.
 
 ## Find and replace
 

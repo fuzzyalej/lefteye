@@ -15,9 +15,10 @@ Lefteye is a native macOS app that opens a markdown file as a typeset page and l
 - **Click to edit.** Click a paragraph to edit it. Press Escape to go back to reading.
 - **Symbols only where you type.** Markdown symbols such as `##` and `**` appear only in the block you're editing. They hang in the margin, so the text doesn't move.
 - **Plain markdown stays plain.** Lefteye saves a normal `.md` file. It changes only the lines you edit, and it keeps the file's encoding and line endings.
+- **Files stay live.** When another app changes an open file, such as an editor, a script, or `git checkout`, the page updates in place and keeps your place. A bar in the margin marks each changed or added block, and a dot marks where blocks were removed. The marks fade after a few seconds. If you have unsaved edits, Lefteye asks which version to keep when it saves.
 - **Works with VoiceOver.** VoiceOver reads headings, lists, checkboxes, links, tables, images, and callouts, with rotors for headings, links, tables, and images.
 - **Print the page.** Choose **File** > **Print** to print the typeset page, not the markdown. It prints in the window's theme, in its light look, on white paper. Wide tables and tall images shrink to fit the page.
-- **Preview in Finder.** Select a markdown file in Finder and press Space. Quick Look shows the typeset page in your theme, in light or dark mode to match your Mac. You can't edit in the preview.
+- **Preview in Finder.** Select a markdown file in Finder and press Space. Quick Look shows the typeset page in your theme, in light or dark mode to match your Mac. You can't edit in the preview. To open the file instead, press Command-Down Arrow. See [Open files from Finder](#open-files-from-finder).
 
 When you click a block, it shows its markdown. The list number, the `**` around bold text, and the link address appear only there, and the number hangs in the margin:
 
@@ -65,6 +66,15 @@ You only do this once.
 ### Turn on Quick Look previews
 
 macOS finds the Quick Look preview after you open Lefteye once. If Space still shows plain text, open **System Settings** > **General** > **Login Items & Extensions**, select **Quick Look**, and turn on **Lefteye**.
+
+## Open files from Finder
+
+1. In Lefteye, open **Settings** > **Files** and turn on **Open markdown files with Lefteye by default**.
+1. In Finder, select a markdown file:
+   - Press **Space** to preview it.
+   - Press **Command-Down Arrow** to open it in Lefteye.
+
+Space always opens Quick Look. macOS doesn't let an app open a file from it.
 
 ## Open files from Terminal
 
@@ -206,6 +216,9 @@ macOS 15 or later, on Apple silicon or Intel.
 - Quick Look previews show local images as their alt text, because macOS doesn't let the preview read other files. Web images also show as alt text. The preview never loads them.
 - Quick Look previews show the first 64 KB or so of a large file, and say so at the end.
 - Quick Look previews use your theme, but not your text size, page width, or **Light** or **Dark** choice.
+- When another app rewrites most of an open file, Lefteye builds the page again: the window scrolls to the top and Undo starts over. After a smaller outside change, the first Undo reverts that change, and the next Undo reverts your own edits.
+- If an open file is deleted, the window keeps showing it. Your next edit saves it again at the same place.
+- After you move an open file to another folder, its relative image paths still point to the old folder until you reopen the file.
 - Lefteye is tested on macOS 27. It should work on macOS 15 or later.
 
 ## Why Lefteye?

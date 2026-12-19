@@ -48,8 +48,9 @@ Each theme has an `id`, a `name`, a `number`, and a one-sentence `purpose`. The 
 | `frontMatter` | Layout of the properties at the top of a file: `row`, `stack`, or `grid`. |
 | `rule` | Shape and size of a horizontal rule: a line or dots. |
 | `editing` | How markdown symbols look in the block you edit, and the caret width. |
+| `changes` | The marks that show what another app changed in an open file: the bar's width, corner radius, and distance from the text, the size of the dot for removed blocks, and how long the marks show (`holdTime`) and fade (`fadeTime`), in seconds. |
 | `window` | The line under the title bar, and the smallest page size. |
-| `colors` | Two sets, `light` and `dark`, with the same keys. `callouts` holds the title, line, fill, and text color of each callout type. |
+| `colors` | Two sets, `light` and `dark`, with the same keys. `callouts` holds the title, line, fill, and text color of each callout type. `changeMark` and `removalMark` color the change marks. |
 
 The `definitions` section explains each key in detail, such as how space between two blocks is chosen and how right-to-left text mirrors the page.
 
@@ -58,6 +59,7 @@ The `definitions` section explains each key in detail, such as how space between
 The tests in `Package/Tests/LefteyeUITests/ThemeTests.swift` check every theme:
 
 - **Contrast.** Text has at least 4.5:1 contrast with its background, in light and in dark. This covers body text, secondary text, links, symbols, list markers, headings, code text and code symbols on the code fill, inline code, quotes, table headers and stripes, heading fills, and the title, text, and links of every callout type.
+- **Change marks.** `changeMark` and `removalMark` have at least 3:1 contrast with the page, in light and in dark. The bar and its offset fit in `layout.narrowMargin`.
 - **Fonts.** Every font family comes from `/System/Library/Fonts` or `/System/Library/Fonts/Supplemental`, so it exists on a clean install of macOS 15. Don't use fonts that macOS downloads on demand.
 - **Light and dark.** Every theme has both versions. The dark page is darker than the light page, and the dark text is lighter than the light text.
 - **Unique names.** IDs and names are unique, and `Theme.all` follows the order of the file.

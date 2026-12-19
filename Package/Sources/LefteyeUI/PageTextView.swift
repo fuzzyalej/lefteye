@@ -8,6 +8,8 @@ final class PageTextView: NSTextView {
     let page: AttributedPage
     let model: PageModel
     var editing = EditingState()
+    var changeMarks = ChangeMarksState()
+    var announce: @MainActor (String) -> Void = { _ in }
     var distantLayout = DistantLayout()
     var undoManagerForEdits: UndoManager?
     var baseURL: URL?
@@ -50,6 +52,7 @@ final class PageTextView: NSTextView {
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         page.visibleRange = { [weak self] in self?.viewportStorageRange }
         page.onUnstyledBlocks = { [weak self] in self?.startRestyling() }
+        announce = { [weak self] in self?.postAnnouncement($0) }
         useTheme()
     }
 
@@ -125,6 +128,7 @@ extension PageTextView {
             fragment.drawBackground(at: frame.origin, in: context)
         }
         if let (block, frame) = emptyEnd, frame.intersects(rect) { block.draw(in: frame, context) }
+        drawChangeMarks(in: rect, context)
         drawPlaceholder()
     }
 
@@ -141,6 +145,7 @@ extension PageTextView {
         noteLaidOut(controller.viewportRange)
         placeWideCode()
         if let frame = emptyEnd?.frame { frames[Self.emptyEndKey] = frame }
+        if !changeMarks.marks.isEmpty { setNeedsDisplay(changeMarkStrip) }
         for (location, frame) in frames where drawnFrames[location] != frame {
             setNeedsDisplay(frame)
             if let old = drawnFrames[location] { setNeedsDisplay(old) }

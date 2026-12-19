@@ -91,4 +91,5 @@ enum ColorName: String, CaseIterable, CodingKey, Decodable, Sendable {
     case tableHeaderFill, tableHeaderText, tableStripe, quoteFill, secondary, symbol, link, caret
     case heading, headingMinor, headingFill, headingOnFill, quoteText, quoteLine, tableLine, strongLine, hairline
     case marker, checkboxLine, checkboxFill, checkboxMark, imageLine, imageBackdrop, selection, windowTitle, windowLine
+    case changeMark, removalMark
 }

@@ -22,6 +22,7 @@
     "image": "Drawn at natural size, up to the column width or maxWidth. The alt text is drawn under the image, with altTracking instead of the body tracking. An image inside a line is at most inlineHeightShare x the line height high, unless it is alone. The label of an image inside a line is at most inlineLabelShare x columnWidth wide. An HTML width or height is between 1 and htmlSizeLimit x the larger of the column width and the image's natural size. In dark mode, the color imageBackdrop is drawn behind an image with transparent pixels, with the corners of radius, so that dark lines stay visible. When the dimming setting applies, an image in dark mode is drawn dimming darker: a black layer of that opacity covers it, after the backdrop.",
     "rule": "width null is the full column. dots draws dotCount dots.",
     "editing": "markers \"gutter\": block symbols (#, -, 1., - [ ]) hang to the left so that they end where the text starts, and the text doesn’t move. Inline symbols (**, *, ~~, `, []()) take space in the line. All symbols use the symbol color, except in code blocks, where they use codeSymbol so that they stay readable on codeFill.",
+    "changes": "When another app changes the open file, a bar in changeMark, barWidth wide with corner radius barRadius, ends barOffset points left of the text beside each changed or added block. A dot in removalMark, removalSize across, marks where blocks were removed. Marks show for holdTime seconds, then fade out over fadeTime seconds. An edit removes them at once.",
     "window": "lineWidth is the line under the title bar of a scrolled page. minWidth and minHeight are the smallest size of the page. These values don’t grow with the text size.",
     "direction": "For right-to-left text, left and right change places: markers, checkboxes, indents, quote bars, callout titles, and hanging symbols. A quote or callout takes the direction of its first block with text. Code is always left to right.",
     "calloutIcons": "SF Symbols: note info.circle.fill, tip lightbulb.fill, important exclamationmark.bubble.fill, warning exclamationmark.triangle.fill, caution exclamationmark.octagon.fill."
@@ -184,6 +185,7 @@
         "dotSize": 0, "dotGap": 0, "space": 34, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -223,6 +225,8 @@
           "selection": "#CFDBFF",
           "windowTitle": "#676A71",
           "windowLine": "#DDDFE5",
+          "changeMark": "#2F5BEA",
+          "removalMark": "#B42A20",
           "callouts": {
             "note": {"title": "#2556D8", "line": "#2556D8", "fill": "#E8EDFC", "text": "#1B1C1F"},
             "tip": {"title": "#17734B", "line": "#17734B", "fill": "#E5F3ED", "text": "#1B1C1F"},
@@ -265,6 +269,8 @@
           "selection": "#2E3C6B",
           "windowTitle": "#9A9DA6",
           "windowLine": "#34373E",
+          "changeMark": "#8FA8FF",
+          "removalMark": "#FF988C",
           "callouts": {
             "note": {"title": "#8FA8FF", "line": "#8FA8FF", "fill": "#1A2237", "text": "#E6E7EA"},
             "tip": {"title": "#7FCFA3", "line": "#7FCFA3", "fill": "#172A24", "text": "#E6E7EA"},
@@ -377,6 +383,7 @@
         "dotSize": 4, "dotGap": 20, "space": 44, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -416,6 +423,8 @@
           "selection": "#C5DCCB",
           "windowTitle": "#586259",
           "windowLine": "#C2CBBE",
+          "changeMark": "#1F6848",
+          "removalMark": "#A03226",
           "callouts": {
             "note": {"title": "#24577F", "line": "#24577F", "fill": "#EFF3EC", "text": "#1D251F"},
             "tip": {"title": "#1F6848", "line": "#1F6848", "fill": "#EFF3EC", "text": "#1D251F"},
@@ -458,6 +467,8 @@
           "selection": "#2B4A39",
           "windowTitle": "#98A599",
           "windowLine": "#36413A",
+          "changeMark": "#8FCBA6",
+          "removalMark": "#EF9F90",
           "callouts": {
             "note": {"title": "#93BEDD", "line": "#93BEDD", "fill": "#151C18", "text": "#DBE3DA"},
             "tip": {"title": "#8FCBA6", "line": "#8FCBA6", "fill": "#151C18", "text": "#DBE3DA"},
@@ -570,6 +581,7 @@
         "dotSize": 0, "dotGap": 0, "space": 22, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -609,6 +621,8 @@
           "selection": "#BFE3E9",
           "windowTitle": "#566471",
           "windowLine": "#CDD6DD",
+          "changeMark": "#00697A",
+          "removalMark": "#B3261E",
           "callouts": {
             "note": {"title": "#0B62A8", "line": "#0B62A8", "fill": "#E4EBFD", "text": "#16202A"},
             "tip": {"title": "#13704A", "line": "#13704A", "fill": "#E1F3EA", "text": "#16202A"},
@@ -651,6 +665,8 @@
           "selection": "#1B4A55",
           "windowTitle": "#92A3AE",
           "windowLine": "#31414A",
+          "changeMark": "#58C5D4",
+          "removalMark": "#FB9A8E",
           "callouts": {
             "note": {"title": "#7DBBF0", "line": "#7DBBF0", "fill": "#152541", "text": "#DCE5EA"},
             "tip": {"title": "#74CFA2", "line": "#74CFA2", "fill": "#113028", "text": "#DCE5EA"},
@@ -763,6 +779,7 @@
         "dotSize": 0, "dotGap": 0, "space": 22, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -802,6 +819,8 @@
           "selection": "#B9C8F2",
           "windowTitle": "#4A5788",
           "windowLine": "#8D9BC8",
+          "changeMark": "#A3154E",
+          "removalMark": "#B0241C",
           "callouts": {
             "note": {"title": "#1B55C0", "line": "#1B55C0", "fill": "#E6ECF9", "text": "#17265F"},
             "tip": {"title": "#14683A", "line": "#14683A", "fill": "#E6ECF9", "text": "#17265F"},
@@ -844,6 +863,8 @@
           "selection": "#34489E",
           "windowTitle": "#A9B6E6",
           "windowLine": "#5467B4",
+          "changeMark": "#FFD866",
+          "removalMark": "#FF9F96",
           "callouts": {
             "note": {"title": "#8CC8FF", "line": "#8CC8FF", "fill": "#101D57", "text": "#E3E9FB"},
             "tip": {"title": "#8DE5A8", "line": "#8DE5A8", "fill": "#101D57", "text": "#E3E9FB"},
@@ -956,6 +977,7 @@
         "dotSize": 0, "dotGap": 0, "space": 40, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -995,6 +1017,8 @@
           "selection": "#E9C98F",
           "windowTitle": "#4F463A",
           "windowLine": "#AEA392",
+          "changeMark": "#6F3900",
+          "removalMark": "#8A2716",
           "callouts": {
             "note": {"title": "#2F4C66", "line": "#2F4C66", "fill": "#C4C0B7", "text": "#2B241B"},
             "tip": {"title": "#365227", "line": "#365227", "fill": "#C5C1B1", "text": "#2B241B"},
@@ -1037,6 +1061,8 @@
           "selection": "#4B3518",
           "windowTitle": "#9E8C75",
           "windowLine": "#3D3226",
+          "changeMark": "#DB9F55",
+          "removalMark": "#E88A66",
           "callouts": {
             "note": {"title": "#B5B79E", "line": "#B5B79E", "fill": "#27221C", "text": "#CBB79C"},
             "tip": {"title": "#A9B777", "line": "#A9B777", "fill": "#262218", "text": "#CBB79C"},
@@ -1147,6 +1173,7 @@
         "dotSize": 0, "dotGap": 0, "space": 44, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 3, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -1186,6 +1213,8 @@
           "selection": "#FFE27A",
           "windowTitle": "#42444A",
           "windowLine": "#75787F",
+          "changeMark": "#0038B8",
+          "removalMark": "#A00D0D",
           "callouts": {
             "note": {"title": "#0038B8", "line": "#0038B8", "fill": "#FFFFFF", "text": "#0E0E10"},
             "tip": {"title": "#005A2B", "line": "#005A2B", "fill": "#FFFFFF", "text": "#0E0E10"},
@@ -1228,6 +1257,8 @@
           "selection": "#004C99",
           "windowTitle": "#C4C7CE",
           "windowLine": "#8B8F98",
+          "changeMark": "#8CCBFF",
+          "removalMark": "#FFA89E",
           "callouts": {
             "note": {"title": "#8CCBFF", "line": "#8CCBFF", "fill": "#000000", "text": "#FFFFFF"},
             "tip": {"title": "#7DEBA6", "line": "#7DEBA6", "fill": "#000000", "text": "#FFFFFF"},
@@ -1340,6 +1371,7 @@
         "dotSize": 0, "dotGap": 0, "space": 40, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -1379,6 +1411,8 @@
           "selection": "#F6C3C9",
           "windowTitle": "#5B5C61",
           "windowLine": "#BFC0C4",
+          "changeMark": "#C00A26",
+          "removalMark": "#C00A26",
           "callouts": {
             "note": {"title": "#1550C0", "line": "#1550C0", "fill": "#F0F0F1", "text": "#131315"},
             "tip": {"title": "#0B6B3F", "line": "#0B6B3F", "fill": "#F0F0F1", "text": "#131315"},
@@ -1421,6 +1455,8 @@
           "selection": "#6B2E36",
           "windowTitle": "#AFB0B6",
           "windowLine": "#4D4E54",
+          "changeMark": "#FF8A8F",
+          "removalMark": "#FF8A8F",
           "callouts": {
             "note": {"title": "#92B8FF", "line": "#92B8FF", "fill": "#262629", "text": "#F1F1F2"},
             "tip": {"title": "#7CD6A5", "line": "#7CD6A5", "fill": "#262629", "text": "#F1F1F2"},
@@ -1533,6 +1569,7 @@
         "dotSize": 5, "dotGap": 34, "space": 44, "dotCount": 3
       },
       "editing": {"markers": "gutter", "symbolWeight": 400, "caretWidth": 2, "blockFill": false},
+      "changes": {"barWidth": 3, "barOffset": 12, "barRadius": 1.5, "removalSize": 7, "holdTime": 4, "fadeTime": 1.5},
       "window": {
         "titleFont": "sfPro", "titleSize": 13, "titleWeight": 600, "lineWidth": 1,
         "minWidth": 360, "minHeight": 240
@@ -1572,6 +1609,8 @@
           "selection": "#C4D3F5",
           "windowTitle": "#6F585C",
           "windowLine": "#D9BEBC",
+          "changeMark": "#1F4BA5",
+          "removalMark": "#B0202B",
           "callouts": {
             "note": {"title": "#1F4BA5", "line": "#1F4BA5", "fill": "#F9E6E4", "text": "#2C1F22"},
             "tip": {"title": "#1E6540", "line": "#1E6540", "fill": "#F9E6E4", "text": "#2C1F22"},
@@ -1614,6 +1653,8 @@
           "selection": "#41507F",
           "windowTitle": "#B89DA0",
           "windowLine": "#55404A",
+          "changeMark": "#A6BFFF",
+          "removalMark": "#FF9D9B",
           "callouts": {
             "note": {"title": "#A6BFFF", "line": "#A6BFFF", "fill": "#2B1D21", "text": "#F0DFDE"},
             "tip": {"title": "#93D3AC", "line": "#93D3AC", "fill": "#2B1D21", "text": "#F0DFDE"},

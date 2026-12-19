@@ -81,6 +81,7 @@ extension PageTextView {
     }
 
     func commit(_ edits: [SourceEdit], cursor: Int?, restoring: Bool = false) -> EditResult {
+        clearChangeMarks()
         editing.onModelChange?(restoring ? .restore(edits, cursor: cursor) : .edits(edits, cursor: cursor))
         editing.editCount += 1
         editing.typesBelowText = false
@@ -126,6 +127,7 @@ extension PageTextView {
     }
 
     func replaceSource(with text: String) {
+        clearChangeMarks()
         stopLoading()
         stopRestyling()
         discardComposition()
@@ -365,11 +367,12 @@ extension PageTextView {
 
 extension PageTextView {
     @discardableResult
-    func register(_ step: UndoStep) -> UndoStep {
+    func register(_ step: UndoStep, named name: String? = nil) -> UndoStep {
         guard let undoManager = editUndoManager else { return step }
         let opensGroup = undoManager.groupingLevel == 0
         if opensGroup { undoManager.beginUndoGrouping() }
         undoManager.registerUndo(withTarget: self) { $0.replay(step) }
+        if let name { undoManager.setActionName(name) }
         if opensGroup { undoManager.endUndoGrouping() }
         return step
     }

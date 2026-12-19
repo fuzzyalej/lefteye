@@ -55,6 +55,7 @@ extension PageTextView {
     }
 
     func close() {
+        clearChangeMarks()
         stopRestyling()
         editing.loading?.cancel()
         editing.loading = nil
@@ -141,6 +142,13 @@ extension PageTextView {
         let top = clip.bounds.minY - textContainerOrigin.y
         guard top > 0, let anchor = TopAnchor(at: top, in: layoutManager, storage: page.storage, laysOutEverything: false) else { return change() }
         let result = change()
+        scroll(toKeep: anchor)
+        return result
+    }
+
+    func scroll(toKeep anchor: TopAnchor) {
+        guard let layoutManager = textLayoutManager, let scrollView = enclosingScrollView else { return }
+        let clip = scrollView.contentView
         let controller = layoutManager.textViewportLayoutController
         for _ in 0..<8 {
             controller.layoutViewport()
@@ -153,6 +161,5 @@ extension PageTextView {
             clip.scroll(to: NSPoint(x: clip.bounds.minX, y: target))
             scrollView.reflectScrolledClipView(clip)
         }
-        return result
     }
 }
