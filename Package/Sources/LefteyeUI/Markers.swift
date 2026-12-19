@@ -28,7 +28,37 @@ struct BulletMarker: Ornament {
     }
 }
 
-struct CheckboxMarker: Ornament {
+protocol CheckboxOrnament: Ornament {
+    var center: CGFloat { get }
+
+    func frame(columnWidth: CGFloat) -> CGRect
+}
+
+extension CheckboxOrnament {
+    func hitFrame(columnWidth: CGFloat) -> CGRect {
+        let frame = frame(columnWidth: columnWidth)
+        let side = max(Theme.Checkbox.smallestHitSide, frame.width, frame.height)
+        return CGRect(x: frame.midX - side / 2, y: center - side / 2, width: side, height: side)
+    }
+}
+
+struct BracketCheckbox: CheckboxOrnament {
+    let label: Label
+    let end: CGFloat
+    let center: CGFloat
+
+    func draw(on canvas: Canvas) {
+        label.draw(on: canvas)
+    }
+
+    func frame(columnWidth: CGFloat) -> CGRect {
+        let size = label.text.size()
+        let x = label.isMirrored ? columnWidth - end : end - size.width
+        return CGRect(x: x, y: center - size.height / 2, width: size.width, height: size.height)
+    }
+}
+
+struct CheckboxMarker: CheckboxOrnament {
     let style: Theme.Checkbox
     let isDone: Bool
     let line: NSColor
@@ -38,10 +68,15 @@ struct CheckboxMarker: Ornament {
     let center: CGFloat
     let isMirrored: Bool
 
+    func frame(columnWidth: CGFloat) -> CGRect {
+        let x = isMirrored ? columnWidth - end : end - style.size
+        return CGRect(x: x, y: center - style.size / 2, width: style.size, height: style.size)
+    }
+
     func draw(on canvas: Canvas) {
         let context = canvas.context
-        let x = canvas.x(start: end - style.size, width: style.size, isMirrored: isMirrored)
-        let rect = canvas.rect(x: x, y: center - style.size / 2, width: style.size, height: style.size)
+        let frame = frame(columnWidth: canvas.columnWidth)
+        let rect = canvas.rect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height)
         let inset = style.lineWidth / 2
         let box = rect.insetBy(dx: inset, dy: inset)
         let radius = style.shape == .circle ? box.width / 2 : min(max(0, style.radius - inset), box.width / 2)

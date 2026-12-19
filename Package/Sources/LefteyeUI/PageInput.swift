@@ -9,6 +9,7 @@ extension PageTextView {
         case .all: return page.images.load(page.imageSources)
         case nil: break
         }
+        if let task = taskOffset(at: point) { return toggleTask(atSource: task) }
         if event.modifierFlags.contains(.command), openLink(at: point) { return }
         let objectOffset = sourceOffset(at: point)
         let isBelow = isBelowText(point)
@@ -83,6 +84,7 @@ extension PageTextView {
     }
 
     override func doCommand(by selector: Selector) {
+        let selector = command(for: selector, modifierFlags: NSApp.currentEvent?.modifierFlags ?? [])
         let name = NSStringFromSelector(selector)
         let isMove = name.hasPrefix("move") || name.hasPrefix("page")
         guard model.activeIndex != nil || !isMove || isEmptyPage else {
@@ -111,10 +113,6 @@ extension PageTextView {
         activateAtCaret()
     }
 
-    override func insertLineBreak(_ sender: Any?) {
-        insertNewline(sender)
-    }
-
     override func insertParagraphSeparator(_ sender: Any?) {
         insertNewline(sender)
     }
@@ -122,7 +120,7 @@ extension PageTextView {
     var isEmptyPage: Bool { page.storage.textStorage?.length ?? 0 == 0 }
 
     override func insertNewline(_ sender: Any?) {
-        guard model.activeIndex == nil, !isEmptyPage else { return super.insertNewline(sender) }
+        guard model.activeIndex == nil, !isEmptyPage, selectedRange().length == 0 else { return writeNewline(sender) }
         activateAtCaret()
     }
 
@@ -248,10 +246,8 @@ extension PageTextView {
         let index = characterIndexForInsertion(at: point)
         let candidates = [index, index - 1].filter { $0 >= 0 && $0 < storage.length }
         for candidate in candidates {
-            guard let destination = storage.attribute(.linkDestination, at: candidate, effectiveRange: nil) as? String,
-                let url = linkURL(destination)
-            else { continue }
-            openURL(url)
+            guard let destination = storage.attribute(.linkDestination, at: candidate, effectiveRange: nil) as? String else { continue }
+            open(LinkTarget(destination, relativeTo: baseURL))
             return true
         }
         return false

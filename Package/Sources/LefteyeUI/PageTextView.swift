@@ -14,6 +14,7 @@ final class PageTextView: NSTextView {
     var pasteboard = NSPasteboard.general
     var trackMouse: (@MainActor (NSEvent) -> Void)?
     var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var openDocument: @MainActor (URL) -> Void = LinkTarget.openInLefteye
     private let fragments = FragmentProvider()
     private var drawnFrames: [Int: CGRect] = [:]
     private var wideTables: [Int: WideTableView] = [:]

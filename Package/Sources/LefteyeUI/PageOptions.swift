@@ -141,6 +141,25 @@ extension PageViewController {
 }
 
 extension PageTextView {
+    override var isAutomaticSpellingCorrectionEnabled: Bool {
+        get { false }
+        set {}
+    }
+
+    override var isAutomaticTextReplacementEnabled: Bool {
+        get { false }
+        set {}
+    }
+
+    override var enabledTextCheckingTypes: NSTextCheckingTypes {
+        get { super.enabledTextCheckingTypes & ~Self.changingCheckingTypes }
+        set { super.enabledTextCheckingTypes = newValue & ~Self.changingCheckingTypes }
+    }
+
+    private static var changingCheckingTypes: NSTextCheckingTypes {
+        NSTextCheckingResult.CheckingType.correction.rawValue | NSTextCheckingResult.CheckingType.replacement.rawValue
+    }
+
     func useEditing(_ options: PageOptions) {
         isContinuousSpellCheckingEnabled = options.checksSpelling
         usesSmartPunctuation = options.usesSmartPunctuation

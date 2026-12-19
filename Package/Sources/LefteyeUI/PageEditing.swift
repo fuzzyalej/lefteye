@@ -55,16 +55,23 @@ extension PageTextView {
         perform(edits, selectingSource: selection, startsTyping: false)
     }
 
-    private func perform(_ edits: [SourceEdit], selectingSource selection: Range<Int>?, startsTyping: Bool) {
+    func performWithoutActivating(_ edit: SourceEdit) {
+        perform([edit], selectingSource: nil, startsTyping: false, activates: false)
+    }
+
+    private func perform(_ edits: [SourceEdit], selectingSource selection: Range<Int>?, startsTyping: Bool, activates: Bool = true) {
         endTyping()
         let before = sourceSelection
-        let wanted = selection ?? SourceShift(edits).moved(before)
-        let result = commit(edits, cursor: selection.map(\.upperBound))
+        let shift = SourceShift(edits)
+        let wanted = selection ?? shift.moved(before)
+        let kept = model.activeIndex == nil ? nil : model.cursor.map { shift.moved($0..<$0).lowerBound }
+        let cursor = activates ? selection.map(\.upperBound) : kept
+        let result = commit(edits, cursor: cursor)
         show(result.changes, around: SourceShift.editedRange(of: result.inverse))
         select(source: wanted)
-        scrollRangeToVisible(selectedRange())
+        if activates { scrollRangeToVisible(selectedRange()) }
         guard !result.inverse.isEmpty else { return }
-        let step = register(UndoStep(edits: result.inverse, before: before, after: wanted))
+        let step = register(UndoStep(edits: result.inverse, before: before, after: wanted, activates: activates || cursor != nil))
         if startsTyping, edits.count == 1, result.inverse.count == 1, result.inverse[0].range.count == edits[0].replacement.utf16.count {
             editing.typing = TypingRun(step: step, edit: result.inverse[0], typed: edits[0].replacement)
         }
@@ -356,11 +363,11 @@ extension PageTextView {
 
     func replay(_ step: UndoStep) {
         endTyping()
-        let result = commit(step.edits, cursor: step.before.lowerBound, restoring: true)
+        let result = commit(step.edits, cursor: step.activates ? step.before.lowerBound : nil, restoring: true)
         show(result.changes, around: SourceShift.editedRange(of: result.inverse))
         select(source: step.before)
         scrollRangeToVisible(selectedRange())
-        register(UndoStep(edits: result.inverse, before: step.after, after: step.before))
+        register(UndoStep(edits: result.inverse, before: step.after, after: step.before, activates: step.activates))
         scheduleReparse(around: SourceShift.editedRange(of: result.inverse))
     }
 }
@@ -399,11 +406,13 @@ final class UndoStep {
     var edits: [SourceEdit]
     var before: Range<Int>
     var after: Range<Int>
+    let activates: Bool
 
-    init(edits: [SourceEdit], before: Range<Int>, after: Range<Int>) {
+    init(edits: [SourceEdit], before: Range<Int>, after: Range<Int>, activates: Bool = true) {
         self.edits = edits
         self.before = before
         self.after = after
+        self.activates = activates
     }
 }
 

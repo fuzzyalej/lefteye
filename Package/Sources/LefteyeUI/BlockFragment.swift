@@ -125,6 +125,17 @@ final class BlockFragment: NSTextLayoutFragment {
         return images.contains { $0.frame.contains(point) && $0.image.isClickable } ? .all : nil
     }
 
+    func isCheckbox(at point: CGPoint) -> Bool {
+        guard let decoration, let container = textLayoutManager?.textContainer else { return false }
+        let padding = container.lineFragmentPadding
+        let columnWidth = container.size.width - 2 * padding
+        return decoration.foreground.contains { ornament in
+            guard let checkbox = ornament as? any CheckboxOrnament else { return false }
+            let frame = checkbox.hitFrame(columnWidth: columnWidth)
+            return frame.offsetBy(dx: padding - layoutFragmentFrame.minX, dy: 0).contains(point)
+        }
+    }
+
     private func canvas(at point: CGPoint, in context: CGContext) -> Canvas? {
         guard let container = textLayoutManager?.textContainer else { return nil }
         let frame = layoutFragmentFrame

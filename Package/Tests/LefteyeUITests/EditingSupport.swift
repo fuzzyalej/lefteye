@@ -22,6 +22,7 @@ struct EditingPage {
         textView.undoManagerForEdits = undo
         textView.pasteboard = pasteboard
         textView.openURL = { Issue.record("Opened \($0)") }
+        textView.openDocument = { Issue.record("Opened the document \($0)") }
         open.window.makeFirstResponder(textView)
     }
 

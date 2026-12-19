@@ -427,10 +427,9 @@ extension BlockLayout {
             var brackets = theme.codeText(isDone ? .link : .secondary)
             brackets.size = checkbox.size
             brackets.weight = isDone ? theme.strong.weight : theme.code.weight
-            ornaments.append(
-                Label(
-                    text: style.label(isDone ? "[x]" : "[ ]", brackets), anchor: .end(end), baseline: top + baseline,
-                    isMirrored: isMirrored))
+            let label = Label(
+                text: style.label(isDone ? "[x]" : "[ ]", brackets), anchor: .end(end), baseline: top + baseline, isMirrored: isMirrored)
+            ornaments.append(BracketCheckbox(label: label, end: end, center: center))
             return
         }
         let hasVisibleFill = theme.colors.light[.checkboxFill] != theme.colors.light[.page]

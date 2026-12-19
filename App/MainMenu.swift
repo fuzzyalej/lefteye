@@ -8,7 +8,7 @@ enum MainMenu {
 
     static func make() -> NSMenu {
         let menu = NSMenu()
-        for submenu in [appMenu(), fileMenu(), editMenu(), viewMenu(), windowMenu()] {
+        for submenu in [appMenu(), fileMenu(), editMenu(), WritingMenu.make(), viewMenu(), windowMenu()] {
             let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
             item.submenu = submenu
             menu.addItem(item)

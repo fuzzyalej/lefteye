@@ -236,13 +236,16 @@ import Testing
         page.expectInStep()
     }
 
-    @Test(arguments: [#selector(NSResponder.insertLineBreak(_:)), #selector(NSResponder.insertParagraphSeparator(_:))])
-    func lineAndParagraphSeparatorsWriteANewline(command: Selector) {
+    @Test(arguments: [
+        (#selector(NSResponder.insertLineBreak(_:)), "first\\\n para"),
+        (#selector(NSResponder.insertParagraphSeparator(_:)), "first\n\n para"),
+    ])
+    func lineAndParagraphSeparatorsWriteANewline(command: Selector, expected: String) {
         let page = EditingPage("first para")
         defer { page.finish() }
         page.caret(atSource: 5)
         page.textView.doCommand(by: command)
-        #expect(page.source == "first\n para")
+        #expect(page.source == expected)
         #expect(!page.source.contains("\u{2028}") && !page.source.contains("\u{2029}"))
         page.expectInStep()
     }

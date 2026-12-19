@@ -151,6 +151,8 @@ extension Theme {
         enum Shape: String, Decodable, Sendable { case box, circle, brackets }
         enum Mark: String, Decodable, Sendable { case check, cross, x }
 
+        static let smallestHitSide: CGFloat = 24
+
         let shape: Shape
         @HalfPoints var size: CGFloat
         @Points var radius: CGFloat
