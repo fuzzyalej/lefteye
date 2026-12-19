@@ -55,57 +55,6 @@ private func coverageProblem(_ source: String) -> String? {
     return nil
 }
 
-private enum Fixture {
-    static let names = ["agent-plan", "commonmark-spec", "nested-lists", "tables"]
-
-    static func text(_ name: String) throws -> String {
-        let url = try #require(Bundle.module.url(forResource: name, withExtension: "md", subdirectory: "Fixtures"))
-        return try String(contentsOf: url, encoding: .utf8)
-    }
-}
-
-private struct SeededGenerator: RandomNumberGenerator {
-    private var state: UInt64
-
-    init(seed: UInt64) {
-        state = seed
-    }
-
-    mutating func next() -> UInt64 {
-        state &+= 0x9E37_79B9_7F4A_7C15
-        var mixed = state
-        mixed = (mixed ^ (mixed >> 30)) &* 0xBF58_476D_1CE4_E5B9
-        mixed = (mixed ^ (mixed >> 27)) &* 0x94D0_49BB_1331_11EB
-        return mixed ^ (mixed >> 31)
-    }
-}
-
-private func mutate(_ source: String, using random: inout SeededGenerator) -> String {
-    let fragments = [
-        "```", "~~~", "> ", "- ", "|", "|---|\n", "\n", "\n\n", "    ", "\t", "\r", "\0", "1. ", "* ", "[ ] ",
-        "[x] ", "# ", "\n===\n", "\n---\n", "[a]: b\n", "[a]:", "\"", "<!--", "-->", "<div>\n", "![", "](", "`", "😀", "é",
-    ]
-    var characters = Array(source.unicodeScalars)
-    for _ in 0..<Int.random(in: 1...12, using: &random) {
-        let start = Int.random(in: 0...characters.count, using: &random)
-        let end = min(characters.count, start + Int.random(in: 1...40, using: &random))
-        switch Int.random(in: 0..<4, using: &random) {
-        case 0: characters.removeSubrange(start..<end)
-        case 1: characters.insert(contentsOf: characters[start..<end], at: start)
-        default: characters.insert(contentsOf: fragments.randomElement(using: &random)!.unicodeScalars, at: start)
-        }
-    }
-    var mutated = String.UnicodeScalarView()
-    mutated.append(contentsOf: characters)
-    return String(mutated)
-}
-
-private func excerpt(of source: String, using random: inout SeededGenerator) -> String {
-    let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
-    let start = Int.random(in: 0..<max(1, lines.count - 150), using: &random)
-    return lines[start..<min(lines.count, start + 150)].joined(separator: "\n")
-}
-
 private func words(_ text: String) -> [String] {
     text.split { !$0.isLetter }.map(String.init)
 }
@@ -398,6 +347,35 @@ private func isTask(_ slice: Slice) -> Bool {
         ])
     }
 
+    @Test(arguments: [
+        ("```\n  b\n  ```", Block.Kind.code(language: nil), [Block.Container]()), ("- b", .paragraph, [.bullet(first: true)]),
+        ("- [x] b", .paragraph, [.task(done: true, first: true)]), ("# b", .heading(1), []), ("> b", .paragraph, [.quote]),
+        ("<div>", .html, []), ("| b |\n  |---|", .table, []),
+    ])
+    func emptyTaskBeforeAnotherBlockIsAParagraph(next: String, kind: Block.Kind, containers: [Block.Container]) {
+        #expect(slices("- [ ]\n  \(next)\n\nc") == [
+            Slice(.paragraph, [.task(done: false, first: true)], "- [ ]"),
+            Slice(kind, [.task(done: false, first: false)] + containers, "  " + next),
+            Slice(.paragraph, "c"),
+        ])
+    }
+
+    @Test func emptyTaskBeforeTextIsOneBlock() {
+        #expect(slices("- [ ]\n  [a]: b\n  c") == [Slice(.paragraph, [.task(done: false, first: true)], "- [ ]\n  [a]: b\n  c")])
+    }
+
+    @Test func emptyTaskBelowAMarkerOnItsOwnLine() {
+        #expect(slices("-\n  - [ ]\n    - b") == [
+            Slice(.paragraph, [.bullet(first: true), .task(done: false, first: true)], "-\n  - [ ]"),
+            Slice(.paragraph, [.bullet(first: false), .task(done: false, first: false), .bullet(first: true)], "    - b"),
+        ])
+    }
+
+    @Test func indentedTextBelowANestedItemIsNotCode() {
+        #expect(slices("- a\n  - b\n\n      c").map(\.kind) == [.paragraph, .paragraph, .paragraph])
+        #expect(slices("- - a\n\n      b").map(\.kind) == [.paragraph, .paragraph])
+    }
+
     @Test func taskStateComesFromItsOwnCheckbox() {
         #expect(slices("- [ ] see [x]\n- [X] b").map(\.containers) == [
             [.task(done: false, first: true)],
@@ -470,6 +448,16 @@ private func isTask(_ slice: Slice) -> Bool {
     @Test(arguments: ["![a](b)", "![a](b \"c\")  ", "![*a* `b`](c)"])
     func paragraphThatHoldsOnlyAnImage(source: String) {
         #expect(slices(source) == [Slice(.image, source)])
+    }
+
+    @Test func imageBelowAnEmptyCheckboxStaysAParagraph() {
+        #expect(slices("- [ ]\n  ![a](b)").map(\.kind) == [.paragraph])
+        #expect(slices("- [ ]\n  ![a][b]\n\n[b]: c").map(\.kind) == [.paragraph, .linkDefinitions])
+    }
+
+    @Test(arguments: ["![a](x)[][q]", "[][q]![a][q]", "![a][q][][q]"])
+    func imageBesideAnEmptyLinkStaysAParagraph(source: String) {
+        #expect(slices(source + "\n\n[q]: v").map(\.kind) == [.paragraph, .linkDefinitions])
     }
 
     @Test func imageByReference() {
@@ -570,6 +558,11 @@ private func isTask(_ slice: Slice) -> Bool {
 
     @Test func unclosedFenceRunsToTheEndOfTheFile() {
         #expect(BlockParser.parse("```\nx\n\n") == [Block(kind: .code(language: nil), containers: [], range: 0..<6)])
+    }
+
+    @Test(arguments: ["```\n\\```\nb\n```", "~~~\n\\~~~\n\n~~~", "````\n\\`\\```\n````"])
+    func fenceCanStartWithAnEscapedFence(source: String) {
+        #expect(slices(source + "\n\nc") == [Slice(.code(language: nil), source), Slice(.paragraph, "c")])
     }
 
     @Test func closedFenceLeavesOutWhatFollows() {
@@ -701,11 +694,7 @@ private func isTask(_ slice: Slice) -> Bool {
 
     @Test(arguments: 0..<10)
     func mutatedFixturesAreCoveredAndMatchTheLeaves(batch: UInt64) async throws {
-        let texts = try Fixture.names.map(Fixture.text)
-        for seed in (batch * 50)..<(batch * 50 + 50) {
-            var random = SeededGenerator(seed: seed)
-            let source = excerpt(of: texts[Int(seed) % texts.count], using: &random)
-            let mutated = mutate(source, using: &random)
+        for (seed, mutated) in try mutatedFixtures(batch: batch) {
             let problem = coverageProblem(mutated) ?? leafProblem(mutated)
             #expect(problem == nil, "seed \(seed): \(mutated.debugDescription)")
         }

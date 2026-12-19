@@ -2,44 +2,57 @@ import Foundation
 import Markdown
 
 func withDocument<T: Sendable>(parsing text: String, _ body: @escaping @Sendable (Document) -> T) -> T? {
-    let depth = Nesting(text).depth
-    guard depth <= Nesting.maximumDepth else { return nil }
-    return LargeStackThread.run(text, depth: depth, body)
+    withDocuments(parsing: [text]) { document, _ in body(document) }[0]
 }
 
-func withFlattenedDocument<T: Sendable>(parsing text: String, _ body: @escaping @Sendable (Document) -> T) -> T {
-    withDocument(parsing: text, body)
-        ?? LargeStackThread.run(Nesting(text).flattened(), depth: Nesting.maximumDepth, body)
+func withDocuments<T: Sendable>(parsing texts: [String], _ body: @escaping @Sendable (Document, Int) -> T) -> [T?] {
+    let depths = texts.map { Nesting($0).depth }
+    let allowed = texts.indices.filter { depths[$0] <= Nesting.maximumDepth }
+    var results: [T?] = texts.map { _ in nil }
+    guard let depth = allowed.map({ depths[$0] }).max() else { return results }
+    let parsed = LargeStackThread.run(depth: depth) {
+        allowed.map { position in body(parse(texts[position]), position) }
+    }
+    for (position, result) in zip(allowed, parsed) {
+        results[position] = result
+    }
+    return results
+}
+
+func withFlattenedDocument<T: Sendable>(
+    parsing text: String, _ body: @escaping @Sendable (Document, _ isFlattened: Bool) -> T
+) -> T {
+    if let result = withDocument(parsing: text, { body($0, false) }) { return result }
+    let flattened = Nesting(text).flattened()
+    return LargeStackThread.run(depth: Nesting.maximumDepth) { body(parse(flattened), true) }
+}
+
+private func parse(_ text: String) -> Document {
+    Document(parsing: text, options: [.disableSmartOpts])
 }
 
 private final class LargeStackThread<T: Sendable>: Thread, @unchecked Sendable {
-    private let text: String
-    private let body: @Sendable (Document) -> T
+    private let body: @Sendable () -> T
     private let finishedBody = DispatchSemaphore(value: 0)
     private var result: T?
 
-    private init(_ text: String, depth: Int, _ body: @escaping @Sendable (Document) -> T) {
-        self.text = text
+    private init(depth: Int, _ body: @escaping @Sendable () -> T) {
         self.body = body
         super.init()
         stackSize = (64 << 20) + depth * (12 << 10)
         qualityOfService = Thread.current.qualityOfService
     }
 
-    static func run(_ text: String, depth: Int, _ body: @escaping @Sendable (Document) -> T) -> T {
-        let thread = LargeStackThread(text, depth: depth, body)
+    static func run(depth: Int, _ body: @escaping @Sendable () -> T) -> T {
+        let thread = LargeStackThread(depth: depth, body)
         thread.start()
         thread.finishedBody.wait()
         return thread.result!
     }
 
     override func main() {
-        result = parse()
+        result = body()
         finishedBody.signal()
-    }
-
-    private func parse() -> T {
-        body(Document(parsing: text, options: [.disableSmartOpts]))
     }
 }
 

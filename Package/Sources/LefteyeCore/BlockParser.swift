@@ -3,10 +3,28 @@ import Markdown
 public enum BlockParser {
     public static func parse(_ source: String) -> [Block] {
         let builder = BlockBuilder(source)
-        return withFlattenedDocument(parsing: builder.body) { document in
+        let result = withFlattenedDocument(parsing: builder.body) { document, isFlattened in
             var builder = builder
-            return builder.build(from: document)
+            return builder.build(from: document, isFlattened: isFlattened)
         }
+        return addingUnresolvedImages(result.possibleImages, to: result.blocks, in: source)
+    }
+
+    private static func addingUnresolvedImages(_ positions: [Int], to blocks: [Block], in source: String) -> [Block] {
+        guard !positions.isEmpty else { return blocks }
+        let definitions = LinkDefinitions(blocks: blocks, in: source)
+        let jobs = positions.map { position in
+            InlineBatch.Job(content: BlockLines(blocks[position], in: source).inlineContent(), isActive: false)
+        }
+        var blocks = blocks
+        let projections = InlineBatch(jobs, definitions: definitions).project()
+        for (position, (job, projection)) in zip(positions, zip(jobs, projections)) {
+            let content = job.content
+            guard let projection, projection.isImage(covering: content.source(0..<content.bytes.count)) else { continue }
+            let block = blocks[position]
+            blocks[position] = Block(kind: .image, containers: block.containers, range: block.range)
+        }
+        return blocks
     }
 }
 
@@ -77,6 +95,8 @@ private struct BlockBuilder {
     private let index: LineIndex
     private let frontMatterEnd: Int?
     private var blocks: [Block] = []
+    private var possibleImages: [Int] = []
+    private var isFlattened = false
     private var path: [OpenContainer] = []
     private var markerLine: Int?
 
@@ -96,11 +116,12 @@ private struct BlockBuilder {
         body = String(decoding: index.bytes[start...], as: UTF8.self)
     }
 
-    mutating func build(from document: Document) -> [Block] {
+    mutating func build(from document: Document, isFlattened: Bool) -> (blocks: [Block], possibleImages: [Int]) {
+        self.isFlattened = isFlattened
         if let frontMatterEnd { emit(.frontMatter, 0...frontMatterEnd) }
         let next = addChildren(of: document, from: firstLine, through: index.count - 1)
         fill(next, through: index.count - 1)
-        return blocks
+        return (blocks, possibleImages)
     }
 
     private static func frontMatterEnd(in index: LineIndex) -> Int? {
@@ -125,7 +146,11 @@ private struct BlockBuilder {
 
 extension BlockBuilder {
     private mutating func addChildren(of parent: any Markup, from first: Int, through last: Int) -> Int {
-        let nodes = Node.children(of: parent)
+        addNodes(Node.children(of: parent)[...], from: first, through: last)
+    }
+
+    private mutating func addNodes(_ nodes: ArraySlice<Node>, from first: Int, through last: Int) -> Int {
+        let nodes = Array(nodes)
         let starts = nodes.indices.map { position in
             let following = position + 1 < nodes.count ? nodes[position + 1] : nil
             return startLine(of: nodes[position], before: following)
@@ -173,8 +198,13 @@ extension BlockBuilder {
             emit(.paragraph, start...end)
             return end
         case let paragraph as Paragraph:
-            let first = addDefinitions(from: start, at: contentStart, through: end)
+            let startsAtCheckbox = (node.start.map(line) ?? start) < start
+            let first = startsAtCheckbox ? start : addDefinitions(from: start, at: contentStart, through: end)
             let holdsOnlyAnImage = paragraph.childCount == 1 && paragraph.child(at: 0) is Image
+            let textStart = first == start ? contentStart : content(ofLine: first).lowerBound
+            if !holdsOnlyAnImage, !startsAtCheckbox, mayBeImageReference(from: textStart, through: end) {
+                possibleImages.append(blocks.count)
+            }
             emit(holdsOnlyAnImage ? .image : .paragraph, first...end)
             return end
         case let heading as Heading:
@@ -238,7 +268,12 @@ extension BlockBuilder {
             markerLine = markerLine ?? start
             next = start + 1
         }
-        next = addChildren(of: node.markup, from: next, through: end)
+        var nodes = Node.children(of: node.markup)[...]
+        if next > start, holdsOnlyACheckbox(nodes, onLine: start) {
+            emit(.paragraph, start...start)
+            nodes.removeFirst()
+        }
+        next = addNodes(nodes, from: next, through: end)
         var last = end
         while last >= next, isBlank(content(ofLine: last)) { last -= 1 }
         fill(next, through: last)
@@ -272,7 +307,7 @@ extension BlockBuilder {
             text.append(contentsOf: index.bytes[content(ofLine: line)])
             text.append(.lineFeed)
         }
-        var scanner = DefinitionScanner(text)
+        var scanner = LinkScanner(text)
         let first = min(end, start + scanner.countDefinitionLines())
         if first > start { emit(.linkDefinitions, start...(first - 1)) }
         return first
@@ -291,6 +326,18 @@ extension BlockBuilder {
             start = skipSpaces(from: start + 1, to: end)
         }
         return start..<end
+    }
+
+    private func holdsOnlyACheckbox(_ nodes: ArraySlice<Node>, onLine line: Int) -> Bool {
+        guard let path = path.last, path.isTask, let first = nodes.first, first.markup is Paragraph else { return false }
+        if let end = first.end { return self.line(end) == line }
+        return nodes.dropFirst().first.flatMap { startLine(of: $0, before: nil) } == line + 1
+    }
+
+    private func mayBeImageReference(from start: Int, through line: Int) -> Bool {
+        let end = index.byteRange(ofLine: line).upperBound
+        guard start < end, index.bytes[start..<end].starts(with: "![".utf8) else { return false }
+        return index.bytes[start..<end].last { !$0.isWhitespace } == UInt8(ascii: "]")
     }
 
     private func skipSpaces(from start: Int, to end: Int) -> Int {
@@ -348,8 +395,10 @@ extension BlockBuilder {
     private func isIndented(_ code: CodeBlock, at start: Int, line: Int) -> Bool {
         let text = index.bytes[start..<index.byteRange(ofLine: line).upperBound]
         guard text.first == UInt8(ascii: "`") || text.first == UInt8(ascii: "~") else { return true }
+        let firstLine = code.code.utf8.prefix { $0 != .lineFeed }
+        guard code.language == nil else { return false }
+        guard isFlattened else { return firstLine.elementsEqual(text) }
         let isBackslash = { $0 == UInt8(ascii: "\\") }
-        let firstLine = code.code.utf8.prefix { $0 != .lineFeed }.filter { !isBackslash($0) }
-        return code.language == nil && firstLine.elementsEqual(text.filter { !isBackslash($0) })
+        return firstLine.filter { !isBackslash($0) }.elementsEqual(text.filter { !isBackslash($0) })
     }
 }
