@@ -26,8 +26,13 @@
         return page.apply(edits, cursor: cursor)
     }
 
-    public func reparse() async -> [PageChange] {
-        await finish(startParse())
+    public func restore(_ inverse: [SourceEdit], cursor: Int?) -> EditResult {
+        version += inverse.isEmpty ? 0 : 1
+        return page.apply(inverse, cursor: cursor, keepingLineEndings: true)
+    }
+
+    public func reparse(beforeAdopting prepare: () -> Void = {}) async -> [PageChange] {
+        await finish(startParse(), beforeAdopting: prepare)
     }
 
     var holdsParse: Bool { latestParse != nil }
@@ -40,10 +45,11 @@
         return parse
     }
 
-    func finish(_ parse: Parse) async -> [PageChange] {
+    func finish(_ parse: Parse, beforeAdopting prepare: () -> Void = {}) async -> [PageChange] {
         let parsed = await parse.task.value
         if latestParse?.task == parse.task { latestParse = nil }
         guard let parsed, parse.version == version else { return [] }
+        prepare()
         return page.adopt(parsed)
     }
 

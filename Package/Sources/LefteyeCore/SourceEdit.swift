@@ -116,7 +116,7 @@ struct SourceBuffer: Sendable {
         }
     }
 
-    mutating func apply(_ edits: [SourceEdit]) -> EditStep {
+    mutating func apply(_ edits: [SourceEdit], keepingLineEndings: Bool = false) -> EditStep {
         var position = Position()
         var growth = 0
         var end = 0
@@ -128,7 +128,7 @@ struct SourceBuffer: Sendable {
             let lower = position.unit
             let stop = index(min(max(edit.range.upperBound, lower), count), after: &position)
             end = position.unit
-            let replacement = edit.replacement.withUnixLineEndings
+            let replacement = keepingLineEndings ? edit.replacement : edit.replacement.withUnixLineEndings
             let new = (lower + growth)..<(lower + growth + replacement.utf16.count)
             step.append(EditStep.Edit(old: lower..<end, new: new))
             inverse.append(SourceEdit(range: new, replacement: String(text[start..<stop])))

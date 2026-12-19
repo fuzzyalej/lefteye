@@ -135,13 +135,14 @@ final class BlockFragment: NSTextLayoutFragment {
     }
 
     func lines(of decoration: ParagraphDecoration) -> [DrawnTextLine] {
-        guard let typesetter, let container = textLayoutManager?.textContainer else { return [] }
-        let rightEdge = container.size.width - container.lineFragmentPadding - decoration.rightInset - layoutFragmentFrame.minX
+        guard let typesetter else { return [] }
+        let rightEdge = decoration.padsWrappedCode
+            ? textLayoutManager?.textContainer.map { $0.size.width - $0.lineFragmentPadding - decoration.rightInset - layoutFragmentFrame.minX } : nil
         return textLineFragments.filter { $0.characterRange.length > 0 && $0.characterRange.location < typesetter.text.length }
             .map { line in
                 let growth = hasInlineImages ? max(0, line.typographicBounds.height - decoration.lineHeight) : 0
                 let baseline = decoration.baseline + (growth / 2).roundedToHalf()
-                return DrawnTextLine(line, baseline: baseline, typesetter: typesetter, rightEdge: rightEdge)
+                return DrawnTextLine(line, baseline: baseline, typesetter: typesetter, padsCodeBefore: rightEdge)
             }
     }
 }

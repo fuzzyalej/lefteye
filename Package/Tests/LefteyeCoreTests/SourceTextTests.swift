@@ -109,6 +109,16 @@ import Testing
         #expect(throws: SourceTextError.notRepresentable) { try source.encode("“\n") }
     }
 
+    @Test func convertingToUTF8KeepsLineEndingsAndOnlyAUTF8Mark() throws {
+        let windows = SourceText(data: Data([0x63, 0x61, 0x66, 0xE9, 0x0D, 0x0A]))
+        #expect(throws: SourceTextError.self) { try windows.encode("café😀\n") }
+        #expect(try windows.convertedToUTF8().encode("café😀\n") == Data("café😀\r\n".utf8))
+        let utf16 = SourceText(data: Data([0xFF, 0xFE, 0x61, 0x00, 0x0D, 0x00, 0x0A, 0x00]))
+        #expect(try utf16.convertedToUTF8().encode("ab\n") == Data("ab\r\n".utf8))
+        let marked = SourceText(data: Data([0xEF, 0xBB, 0xBF, 0x61]))
+        #expect(try marked.convertedToUTF8().encode("ab") == Data([0xEF, 0xBB, 0xBF, 0x61, 0x62]))
+    }
+
     @Test func dataSliceDecodes() {
         #expect(SourceText(data: Data("xxab\n".utf8).dropFirst(2)).text == "ab\n")
     }

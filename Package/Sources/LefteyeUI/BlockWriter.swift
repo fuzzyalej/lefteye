@@ -35,6 +35,7 @@ final class BlockWriter {
     }
     var objects: [ObjectKey: WeakAttachment] = [:]
     var columnWidth: CGFloat = 0
+    var margin = CGFloat.greatestFiniteMagnitude
     var wrapsCode = true
     var inlineImages: [InlineImage.Key: InlineImage] = [:]
     private let bodyIndent: CGFloat
@@ -328,7 +329,8 @@ extension BlockWriter {
             let range = NSRange(location: start, length: end - start)
             let isLast = end == length
             let hang = block.isActive ? hangingWidth(output, range, block, isFirst: start == 0) : 0
-            let decoration = layout.decoration(isFirst: start == 0, isLast: isLast, hang: hang)
+            let room = max(0, margin + (layout.isRightToLeft ? layout.right : layout.left))
+            let decoration = layout.decoration(isFirst: start == 0, isLast: isLast, hang: min(hang, room))
             let startsWithCode = !layout.isRightToLeft && output.attribute(.inlineCode, at: start, effectiveRange: nil) != nil
             let indent = (start == 0 ? layout.firstLineIndent : 0) + (startsWithCode ? theme.inlineCode.padX : 0)
             let style = paragraphStyle(

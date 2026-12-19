@@ -7,8 +7,8 @@ public enum SourceTextError: Error {
 public struct SourceText: Sendable {
     public let text: String
 
-    private let byteOrderMark: [UInt8]
-    private let encoding: TextEncoding
+    private var byteOrderMark: [UInt8]
+    private var encoding: TextEncoding
     private let endings: LineEndings
 
     public init(data: Data) {
@@ -21,6 +21,13 @@ public struct SourceText: Sendable {
         self.byteOrderMark = mark
         self.encoding = encoding
         self.endings = endings
+    }
+
+    public func convertedToUTF8() -> SourceText {
+        var converted = self
+        converted.encoding = .utf8
+        converted.byteOrderMark = byteOrderMark == [0xEF, 0xBB, 0xBF] ? byteOrderMark : []
+        return converted
     }
 
     public func encode(_ edited: String) throws(SourceTextError) -> Data {

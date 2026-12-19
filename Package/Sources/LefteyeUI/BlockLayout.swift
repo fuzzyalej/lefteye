@@ -141,7 +141,7 @@ final class BlockLayout {
         let decoration = ParagraphDecoration(
             topMargin: isFirst ? top : 0, bottomMargin: (isLast ? bottom : 0) + (isFirst ? firstParagraphGap : 0),
             leadingPadding: -hang, baseline: baseline, lineHeight: text.lineHeight, overhang: theme.inlineCode.padX,
-            rightInset: right, hidesText: hidesText, background: panels.compactMap { $0.clipped(isFirst: isFirst, isLast: isLast) },
+            rightInset: right, hidesText: hidesText, padsWrappedCode: !context.isActive, background: panels.compactMap { $0.clipped(isFirst: isFirst, isLast: isLast) },
             foreground: isFirst ? ornaments : [])
         decorations[key] = decoration
         return decoration

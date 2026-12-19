@@ -10,8 +10,9 @@ struct DrawnTextLine {
     private let typesetter: ParagraphTypesetter
     private let typesetLine: TypesetLine
     private let glyphOrigin: CGFloat
+    private let padsWrappedCode: Bool
 
-    init(_ line: NSTextLineFragment, baseline: CGFloat, typesetter: ParagraphTypesetter, rightEdge: CGFloat) {
+    init(_ line: NSTextLineFragment, baseline: CGFloat, typesetter: ParagraphTypesetter, padsCodeBefore rightEdge: CGFloat?) {
         self.line = line
         self.typesetter = typesetter
         let bounds = line.typographicBounds
@@ -21,10 +22,11 @@ struct DrawnTextLine {
         text = line.attributedString
         range = line.characterRange
         typesetLine = TypesetLine(typesetter, range)
+        padsWrappedCode = rightEdge != nil
         let direction = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
         let code = text.attribute(.inlineCode, at: range.location, effectiveRange: nil) as? InlineCodeStyle
         var inset: CGFloat = 0
-        if let code, range.location > 0, direction?.baseWritingDirection != .rightToLeft {
+        if let rightEdge, let code, range.location > 0, direction?.baseWritingDirection != .rightToLeft {
             let visible = NSRange(location: range.location, length: range.length).trimmingBlanks(in: text.string as NSString)
             let end = typesetLine.glyphs(in: visible).map(\.right).max() ?? 0
             inset = min(code.style.padX, max(0, rightEdge - bounds.minX - end))
@@ -44,6 +46,7 @@ struct DrawnTextLine {
         self.range = range
         typesetLine = TypesetLine(typesetter, range)
         glyphOrigin = left + inset
+        padsWrappedCode = true
     }
 
     func draw(at point: CGPoint, in context: CGContext) {
@@ -86,7 +89,14 @@ struct DrawnTextLine {
 
     func fills(of code: InlineCodeStyle, in piece: NSRange) -> [Range<CGFloat>] {
         let cut = isContinued(after: piece) ? code.style.padX : 0
-        return extents(of: piece).map { ($0.lowerBound - code.style.padX)..<($0.upperBound + cut) }
+        let lead = !padsWrappedCode && startsWrappedLine(piece) ? 0 : code.style.padX
+        return extents(of: piece).map { ($0.lowerBound - lead)..<($0.upperBound + cut) }
+    }
+
+    private func startsWrappedLine(_ piece: NSRange) -> Bool {
+        guard line != nil, range.location > 0, piece.location == range.location else { return false }
+        let style = text.attribute(.paragraphStyle, at: range.location, effectiveRange: nil) as? NSParagraphStyle
+        return style?.baseWritingDirection != .rightToLeft
     }
 
     var images: [(image: InlineImage, frame: CGRect)] {

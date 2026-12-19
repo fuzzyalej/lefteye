@@ -37,9 +37,9 @@ struct Page: Sendable {
         return replace(blocks.indices, with: page.blocks, comparingLinks: hasNewDefinitions)
     }
 
-    mutating func apply(_ edits: [SourceEdit], cursor: Int?) -> EditResult {
+    mutating func apply(_ edits: [SourceEdit], cursor: Int?, keepingLineEndings: Bool = false) -> EditResult {
         guard !edits.isEmpty else { return EditResult(changes: activate(at: cursor), inverse: []) }
-        let step = buffer.apply(edits)
+        let step = buffer.apply(edits, keepingLineEndings: keepingLineEndings)
         let cursor = cursor.map(clamp)
         if let region = PageRegion(around: step, in: blocks, count: buffer.count) {
             let isInside = cursor.map { region.source.contains($0) || $0 == buffer.count && $0 == region.source.upperBound } ?? false

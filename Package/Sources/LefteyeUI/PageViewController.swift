@@ -31,7 +31,8 @@ public final class PageViewController: NSViewController {
         self.baseURL = baseURL
         baseTheme = theme
         page = AttributedPage(model: model, theme: theme, images: images)
-        textView = PageTextView(page: page)
+        textView = PageTextView(page: page, model: model)
+        textView.baseURL = baseURL
         super.init(nibName: nil, bundle: nil)
         images.onChange = { [weak self] change in self?.show(change) }
         page.isComposing = { [weak textView] in textView?.hasMarkedText() ?? false }
@@ -71,8 +72,7 @@ public final class PageViewController: NSViewController {
     }
 
     func apply(_ changes: [PageChange], around sourceRange: Range<Int>? = nil) {
-        page.apply(changes, around: sourceRange)
-        textView.redrawBackground()
+        textView.show(changes, around: sourceRange)
     }
 
     private func show(_ change: ImageChange) {
@@ -111,25 +111,26 @@ extension PageViewController: NSMenuItemValidation {
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(makeTextBigger): zoom != zoom.bigger
-        case #selector(makeTextSmaller): zoom != zoom.smaller
-        case #selector(makeTextStandardSize): zoom != appliedOptions.textSize.zoom
+        case #selector(makeTextBigger): !textView.hasMarkedText() && zoom != zoom.bigger
+        case #selector(makeTextSmaller): !textView.hasMarkedText() && zoom != zoom.smaller
+        case #selector(makeTextStandardSize): !textView.hasMarkedText() && zoom != appliedOptions.textSize.zoom
         default: true
         }
     }
 
     private func use(_ zoom: Zoom) {
-        guard zoom != self.zoom else { return }
+        guard zoom != self.zoom, !textView.hasMarkedText() else { return }
         self.zoom = zoom
         restyle()
     }
 
     func restyle() {
-        let selection = textView.selectedRanges
+        textView.prepareForRestyle()
+        let selection = textView.sourceSelection
         keepingTopLineInPlace {
             page.use(effectiveTheme)
             textView.useTheme()
-            textView.selectedRanges = selection
+            textView.select(source: selection)
             textView.settleHeight()
         }
         guard isViewLoaded else { return }

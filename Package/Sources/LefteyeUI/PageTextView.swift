@@ -6,13 +6,22 @@ final class PageTextView: NSTextView {
     private static let emptyEndKey = -1
 
     let page: AttributedPage
+    let model: PageModel
+    var editing = EditingState()
+    var distantLayout = DistantLayout()
+    var undoManagerForEdits: UndoManager?
+    var baseURL: URL?
+    var pasteboard = NSPasteboard.general
+    var trackMouse: (@MainActor (NSEvent) -> Void)?
+    var openURL: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
     private let fragments = FragmentProvider()
     private var drawnFrames: [Int: CGRect] = [:]
     private var wideTables: [Int: WideTableView] = [:]
     var usesSmartPunctuation = false
 
-    init(page: AttributedPage) {
+    init(page: AttributedPage, model: PageModel) {
         self.page = page
+        self.model = model
         let layoutManager = NSTextLayoutManager()
         layoutManager.usesFontLeading = false
         let container = NSTextContainer(size: .zero)
@@ -22,8 +31,15 @@ final class PageTextView: NSTextView {
         page.storage.addTextLayoutManager(layoutManager)
         page.storage.primaryTextLayoutManager = layoutManager
         super.init(frame: .zero, textContainer: container)
-        isEditable = false
+        isEditable = true
         isSelectable = true
+        allowsUndo = false
+        isRichText = true
+        usesFontPanel = false
+        importsGraphics = false
+        isAutomaticQuoteSubstitutionEnabled = false
+        isAutomaticDashSubstitutionEnabled = false
+        isAutomaticTextReplacementEnabled = false
         isVerticallyResizable = true
         isHorizontallyResizable = false
         autoresizingMask = [.width]
@@ -35,12 +51,18 @@ final class PageTextView: NSTextView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
+    override var undoManager: UndoManager? { nil }
+
+    var editUndoManager: UndoManager? { undoManagerForEdits ?? window?.undoManager }
+
     func useTheme() {
         let layout = page.theme.layout
         textContainer?.lineFragmentPadding = layout.gutter
         textContainerInset = NSSize(width: 0, height: (layout.topInset + layout.bottomInset) / 2)
         backgroundColor = page.color(.page)
         selectedTextAttributes = [.backgroundColor: page.color(.selection)]
+        insertionPointColor = page.color(.caret)
+        typingAttributes = page.typingAttributes
         fitColumn()
         redrawBackground()
     }
@@ -76,6 +98,7 @@ final class PageTextView: NSTextView {
     private func fitColumn() {
         let margins = PageMargins(width: bounds.width, theme: page.theme)
         page.columnWidth = margins.columnWidth
+        page.margin = margins.containerOrigin + page.theme.layout.gutter
         guard let container = textContainer, container.size.width != margins.containerWidth else { return }
         container.size = NSSize(width: margins.containerWidth, height: 0)
         redrawBackground()
@@ -93,6 +116,7 @@ extension PageTextView {
             fragment.drawBackground(at: frame.origin, in: context)
         }
         if let (block, frame) = emptyEnd, frame.intersects(rect) { block.draw(in: frame, context) }
+        drawPlaceholder()
     }
 
     override func textViewportLayoutControllerDidLayout(_ controller: NSTextViewportLayoutController) {
@@ -105,6 +129,7 @@ extension PageTextView {
             frames[location] = CGRect(x: 0, y: frame.minY + origin.y, width: bounds.width, height: frame.height)
         }
         placeWideTables()
+        noteLaidOut(controller.viewportRange)
         placeWideCode()
         if let frame = emptyEnd?.frame { frames[Self.emptyEndKey] = frame }
         for (location, frame) in frames where drawnFrames[location] != frame {
@@ -217,14 +242,6 @@ extension PageTextView {
             return table.imageClick(at: inner, width: frame.width, scrolledTo: scrollOffset(of: fragment))
         }
         return fragment.imageClick(at: local)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        switch imageClick(at: convert(event.locationInWindow, from: nil)) {
-        case .one(let source): page.images.load([source])
-        case .all: page.images.load(page.imageSources)
-        case nil: super.mouseDown(with: event)
-        }
     }
 
     override func mouseMoved(with event: NSEvent) {

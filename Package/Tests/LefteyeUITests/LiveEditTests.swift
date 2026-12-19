@@ -33,16 +33,11 @@ import Testing
         let page = editablePage()
         page.textView.setSelectedRange(NSRange(location: 13, length: 0))
         page.textView.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: .notFound)
-        page.controller.page.recordEdit(inStorage: NSRange(location: 13, length: 0), replacementLength: 1)
-        sync(page, inserting: "´", at: 14)
         #expect(page.storage.string == page.model.blocks.map(\.text).joined(separator: "\n"))
         #expect(page.textView.hasMarkedText())
         #expect(page.textView.markedRange() == NSRange(location: 13, length: 1))
         #expect(page.textView.selectedRange() == NSRange(location: 14, length: 0))
         page.textView.insertText("á", replacementRange: .notFound)
-        page.controller.page.recordEdit(inStorage: NSRange(location: 13, length: 1), replacementLength: 1)
-        let edit = page.model.apply([SourceEdit(range: 14..<15, replacement: "á")], cursor: 15)
-        page.controller.apply(edit.changes, around: 14..<15)
         #expect(!page.textView.hasMarkedText())
         #expect(page.storage.string == "one two\nthreeá **four** `five`\nsix")
         #expect(page.textView.selectedRange() == NSRange(location: 14, length: 0))
@@ -53,8 +48,6 @@ import Testing
         let page = editablePage()
         page.textView.setSelectedRange(NSRange(location: 4, length: 9))
         page.textView.insertText("X", replacementRange: .notFound)
-        page.controller.page.recordEdit(inStorage: NSRange(location: 4, length: 9), replacementLength: 1)
-        page.controller.apply(page.model.apply([SourceEdit(range: 4..<14, replacement: "X")], cursor: 5).changes, around: 4..<5)
         #expect(page.storage.string == page.model.blocks.map(\.text).joined(separator: "\n"))
         expectFreshLook(page)
     }
@@ -126,14 +119,11 @@ import Testing
         let caret = range.map { $0.location + $0.length } ?? page.controller.page.location(ofSource: sourceOffset)
         page.textView.setSelectedRange(NSRange(location: caret, length: 0))
         page.textView.insertText(text, replacementRange: .notFound)
-        page.controller.page.recordEdit(inStorage: NSRange(location: caret, length: 0), replacementLength: text.utf16.count)
         return caret
     }
 
     private func sync(_ page: OpenPage, inserting text: String, at offset: Int) {
-        let end = offset + text.utf16.count
-        let edit = page.model.apply([SourceEdit(range: offset..<offset, replacement: text)], cursor: end)
-        page.controller.apply(edit.changes, around: offset..<end)
+        #expect(page.model.source.utf16.count >= offset + text.utf16.count)
     }
 
     private func replace(_ start: Int, _ length: Int, _ text: String, in page: OpenPage) {

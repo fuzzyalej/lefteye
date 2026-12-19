@@ -14,7 +14,7 @@ public final class AttributedPage {
     private var starts: [Int] = []
     private var tableOffsets: [CGFloat?] = []
     private var recorded: Set<Int> = []
-    private var isOutOfStep = false
+    private(set) var isOutOfStep = false
     private var hasNewDefinitions = false
     private let locale: Locale
 
@@ -28,6 +28,17 @@ public final class AttributedPage {
             writer.columnWidth = columnWidth
             if bodyIndent != bodyIndent(forColumn: oldValue) { return rebuild() }
             restyleHTMLImages { _ in true }
+        }
+    }
+
+    var margin = CGFloat.greatestFiniteMagnitude {
+        didSet {
+            guard margin != oldValue else { return }
+            writer.margin = margin
+            guard let active = model.activeIndex, active < contexts.count, !isOutOfStep, recorded.isEmpty else { return }
+            contexts[active] = nil
+            storage.performEditingTransaction { restyle(TouchedBlocks([active])) }
+            settleVisibleLayout()
         }
     }
 
@@ -56,6 +67,18 @@ public final class AttributedPage {
     func color(_ name: ColorName) -> NSColor {
         style.colors[name]
     }
+
+    var typingAttributes: [NSAttributedString.Key: Any] {
+        [.font: style.font(theme.bodyText), .foregroundColor: style.colors[.text]]
+    }
+
+    func placeholder(_ text: String) -> NSAttributedString {
+        var placeholder = theme.bodyText
+        placeholder.color = .named(.secondary)
+        return style.label(text, placeholder)
+    }
+
+    var bodyLineHeight: CGFloat { theme.bodyText.lineHeight }
 
     public func apply(_ changes: [PageChange], around sourceRange: Range<Int>? = nil) {
         guard !changes.isEmpty || sourceRange != nil || isOutOfStep || !recorded.isEmpty else { return }
@@ -92,15 +115,21 @@ public final class AttributedPage {
 
     public func sourceOffset(at location: Int) -> Int {
         guard let position = position(at: location) else { return 0 }
+        guard model.blocks.indices.contains(position.block) else { return model.source.utf16.count }
         let block = model.blocks[position.block]
-        return block.block.range.lowerBound + block.map.source(forDisplay: position.offset)
+        let offset = min(position.offset, block.text.utf16.count)
+        return block.block.range.lowerBound + block.map.source(forDisplay: offset)
     }
 
     public func location(ofSource offset: Int) -> Int {
         guard !starts.isEmpty else { return 0 }
-        if let position = model.position(forSource: offset) { return starts[position.block] + position.offset }
+        if let position = model.position(forSource: offset) {
+            guard starts.indices.contains(position.block) else { return starts[starts.count - 1] + lengths[lengths.count - 1] }
+            return starts[position.block] + min(position.offset, lengths[position.block])
+        }
         let next = model.blocks.partitioningIndex(where: { $0.block.range.lowerBound > offset })
-        return next < starts.count ? starts[next] : starts[next - 1] + lengths[next - 1]
+        guard next > 0 else { return starts[0] }
+        return next < starts.count ? starts[next] : starts[starts.count - 1] + lengths[lengths.count - 1]
     }
 
     func sourceOffset(at point: CGPoint, inObjectAt location: Int, _ content: any BlockContent, width: CGFloat) -> Int {
@@ -108,7 +137,7 @@ public final class AttributedPage {
     }
 
     func sourceOffset(ofBlockAt location: Int) -> Int {
-        guard let position = position(at: location) else { return 0 }
+        guard let position = position(at: location), model.blocks.indices.contains(position.block) else { return 0 }
         return model.blocks[position.block].block.range.lowerBound
     }
 
@@ -138,7 +167,9 @@ public final class AttributedPage {
     }
 
     func showsCode(in range: NSRange) -> Bool {
-        guard let first = position(at: range.location)?.block, let last = position(at: NSMaxRange(range))?.block else { return false }
+        guard let first = position(at: range.location)?.block, let last = position(at: NSMaxRange(range))?.block,
+            last < model.blocks.count
+        else { return false }
         if (first...last).contains(where: { model.blocks[$0].block.kind.isCode || model.blocks[$0].block.kind == .frontMatter }) { return true }
         guard let text = storage.textStorage, text.length > 0 else { return false }
         let start = max(0, range.location - 1)
@@ -163,6 +194,7 @@ extension AttributedPage {
     private func rebuild() {
         writer = BlockWriter(style: style, bodyIndent: bodyIndent, images: images, locale: locale)
         writer.columnWidth = columnWidth
+        writer.margin = margin
         writer.wrapsCode = wrapsCode
         let neighborhood = Neighborhood(blocks: model.blocks, theme: theme)
         findDefinitions()

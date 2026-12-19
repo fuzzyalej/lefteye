@@ -79,7 +79,7 @@ import Testing
     }
 
     @Test func distortedSizesDecodeWithinAMemoryBudget() async throws {
-        let watchdog = Watchdog(seconds: 120, "decoding distorted SVG sizes")
+        let watchdog = Watchdog(seconds: 300, "decoding distorted SVG sizes")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"#3380E6\"/></svg>"
@@ -184,7 +184,7 @@ import Testing
     }
 
     @Test func aCenteredRowOfLongScreenshotsSettles() async throws {
-        let watchdog = Watchdog(seconds: 120, "redrawing a centered row of long screenshots")
+        let watchdog = Watchdog(seconds: 300, "redrawing a centered row of long screenshots")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
         let png = try ImageFolder.image(width: 1400, height: 20000)

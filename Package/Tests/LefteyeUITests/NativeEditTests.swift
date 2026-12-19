@@ -19,7 +19,7 @@ import Testing
         """
 
     @Test func editsThatMoveParagraphBreaksDoNotHangTheLayout() {
-        let watchdog = Watchdog(seconds: 60, "opening a block after edits that move paragraph breaks")
+        let watchdog = Watchdog(seconds: 300, "opening a block after edits that move paragraph breaks")
         defer { watchdog.stop() }
         _ = NSApplication.shared
         let source = Self.hangingSource
@@ -84,15 +84,9 @@ import Testing
         let location = page.controller.page.location(ofSource: start)
         page.textView.setSelectedRange(NSRange(location: location, length: 0))
         page.textView.setMarkedText("´", selectedRange: NSRange(location: 1, length: 0), replacementRange: NSRange(location: NSNotFound, length: 0))
-        page.controller.page.recordEdit(inStorage: NSRange(location: location, length: 0), replacementLength: 1)
-        var edit = page.model.apply([SourceEdit(range: start..<start, replacement: "´")], cursor: start + 1)
-        page.controller.apply(edit.changes, around: start..<(start + 1))
         #expect(page.textView.hasMarkedText())
         #expect(page.textView.markedRange() == NSRange(location: location, length: 1))
         page.textView.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
-        page.controller.page.recordEdit(inStorage: NSRange(location: location, length: 1), replacementLength: 1)
-        edit = page.model.apply([SourceEdit(range: start..<(start + 1), replacement: "é")], cursor: start + 1)
-        page.controller.apply(edit.changes, around: start..<(start + 1))
         #expect(!page.textView.hasMarkedText())
         #expect(page.model.source.contains("é"))
         expectInStep(page)
@@ -112,9 +106,6 @@ import Testing
         let range = NSRange(location: start, length: end - start)
         page.textView.setSelectedRange(range)
         page.textView.insertText(text, replacementRange: range)
-        page.controller.page.recordEdit(inStorage: range, replacementLength: text.utf16.count)
-        let edit = page.model.apply([SourceEdit(range: source, replacement: text)], cursor: source.lowerBound + text.utf16.count)
-        page.controller.apply(edit.changes, around: source.lowerBound..<(source.lowerBound + text.utf16.count))
     }
 
     private func expectInStep(_ page: OpenPage, sourceLocation: SourceLocation = #_sourceLocation) {

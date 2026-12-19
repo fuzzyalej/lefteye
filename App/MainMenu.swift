@@ -46,12 +46,23 @@ enum MainMenu {
         menu.addItem(withTitle: recentDocuments.menu.title, action: nil, keyEquivalent: "").submenu = recentDocuments.menu
         menu.addItem(.separator())
         menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
+        menu.addItem(withTitle: "Save…", action: #selector(NSDocument.save(_:)), keyEquivalent: "s")
+        menu.addItem(withTitle: "Duplicate", action: #selector(NSDocument.duplicate(_:)), keyEquivalent: "S")
+        menu.addItem(withTitle: "Rename…", action: #selector(NSDocument.rename(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Move To…", action: #selector(NSDocument.move(_:)), keyEquivalent: "")
+        menu.addItem(withTitle: "Revert to Saved", action: #selector(NSDocument.revertToSaved(_:)), keyEquivalent: "")
         return menu
     }
 
     private static func editMenu() -> NSMenu {
         let menu = NSMenu(title: "Edit")
+        menu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        menu.addItem(withTitle: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Cut", action: #selector(NSText.cut), keyEquivalent: "x")
         menu.addItem(withTitle: "Copy", action: #selector(NSText.copy), keyEquivalent: "c")
+        menu.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
+        menu.addItem(withTitle: "Delete", action: #selector(NSText.delete), keyEquivalent: "")
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
         return menu
     }

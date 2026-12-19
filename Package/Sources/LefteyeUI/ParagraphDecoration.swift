@@ -18,12 +18,13 @@ final class ParagraphDecoration: NSObject {
     let overhang: CGFloat
     let rightInset: CGFloat
     let hidesText: Bool
+    let padsWrappedCode: Bool
     let background: [any Ornament]
     let foreground: [any Ornament]
 
     init(
         topMargin: CGFloat, bottomMargin: CGFloat, leadingPadding: CGFloat, baseline: CGFloat, lineHeight: CGFloat,
-        overhang: CGFloat, rightInset: CGFloat, hidesText: Bool, background: [any Ornament], foreground: [any Ornament]
+        overhang: CGFloat, rightInset: CGFloat, hidesText: Bool, padsWrappedCode: Bool, background: [any Ornament], foreground: [any Ornament]
     ) {
         self.topMargin = topMargin
         self.bottomMargin = bottomMargin
@@ -33,6 +34,7 @@ final class ParagraphDecoration: NSObject {
         self.overhang = overhang
         self.rightInset = rightInset
         self.hidesText = hidesText
+        self.padsWrappedCode = padsWrappedCode
         self.background = background
         self.foreground = foreground
     }

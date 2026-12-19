@@ -11,6 +11,11 @@ public final class MarkdownDocument: NSDocument {
     public nonisolated static let plainTextType = UTType.plainText.identifier
 
     public nonisolated override class var readableTypes: [String] { [markdownType, plainTextType] }
+    public nonisolated override class var autosavesInPlace: Bool { true }
+
+    private var page: PageViewController? {
+        windowControllers.lazy.compactMap { $0.contentViewController as? PageViewController }.first
+    }
 
     public nonisolated static func canRead(type: String) -> Bool {
         if readableTypes.contains(type) { return true }
@@ -27,13 +32,44 @@ public final class MarkdownDocument: NSDocument {
         guard Self.isText(source) else { throw UnreadableFile() }
         MainActor.assumeIsolated {
             self.source = source
+            if let page { return page.textView.replaceSource(with: source.text) }
             model = PageModel(source: source.text)
         }
     }
 
+    public nonisolated override func data(ofType typeName: String) throws -> Data {
+        try MainActor.assumeIsolated {
+            page?.textView.endTyping()
+            do {
+                return try source.encode(model.source)
+            } catch {
+                throw NotRepresentableText(document: self)
+            }
+        }
+    }
+
+    func convertToUTF8() {
+        source = source.convertedToUTF8()
+    }
+
     public override func makeWindowControllers() {
         let page = PageViewController(model: model, theme: .plain, baseURL: fileURL?.deletingLastPathComponent())
+        page.textView.undoManagerForEdits = undoManager
         addWindowController(PageWindowController(page: page))
+    }
+}
+
+struct NotRepresentableText: LocalizedError, RecoverableError {
+    let document: MarkdownDocument
+
+    var errorDescription: String? { "The text can’t be saved in the file’s encoding." }
+    var recoverySuggestion: String? { "Some characters don’t exist in the file’s original encoding. You can save the file as UTF-8 instead." }
+    var recoveryOptions: [String] { ["Save as UTF-8", "Cancel"] }
+
+    func attemptRecovery(optionIndex recoveryOptionIndex: Int) -> Bool {
+        guard recoveryOptionIndex == 0 else { return false }
+        MainActor.assumeIsolated { document.convertToUTF8() }
+        return true
     }
 }
 
@@ -79,6 +115,8 @@ final class PageWindowController: NSWindowController, NSWindowDelegate {
         window.setFrame(frame, display: false)
         shouldCascadeWindows = false
     }
+
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { document?.undoManager }
 
     func windowDidEndLiveResize(_ notification: Notification) { rememberFrame() }
     func windowDidMove(_ notification: Notification) { rememberFrame() }

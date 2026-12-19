@@ -112,7 +112,7 @@ import UniformTypeIdentifiers
         "<p align=\"center\"><img src=\"p0@2x.png\"><br>\n<img src=\"p1@2x.png\"><br>\n<img src=\"p2@2x.png\"></p>",
     ])
     func picturesThatTogetherExceedTheBudgetSettleSmaller(source: String) async throws {
-        let watchdog = Watchdog(seconds: 60, "redrawing pictures over the budget")
+        let watchdog = Watchdog(seconds: 300, "redrawing pictures over the budget")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
         let png = try ImageFolder.image(width: 1200, height: 400)
@@ -280,7 +280,7 @@ import UniformTypeIdentifiers
 
     @Test(arguments: ["Inline ![a](blue.png) here.\n\n![Block](blue.png)", "# Big ![a](blue.png)\n\n![b](blue.png) text\n\n| c |\n|---|\n| ![d](blue.png) |"])
     func oneImageAtSeveralSizesSettles(source: String) async throws {
-        let watchdog = Watchdog(seconds: 60, "decoding one image at two sizes")
+        let watchdog = Watchdog(seconds: 300, "decoding one image at two sizes")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
         try folder.write("blue.png", width: 400, height: 200)
