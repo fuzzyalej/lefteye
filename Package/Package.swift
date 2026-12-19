@@ -1,0 +1,23 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "Lefteye",
+    platforms: [.macOS(.v15)],
+    products: [
+        .library(name: "LefteyeCore", targets: ["LefteyeCore"]),
+        .library(name: "LefteyeUI", targets: ["LefteyeUI"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.9.0"),
+    ],
+    targets: [
+        .target(
+            name: "LefteyeCore",
+            dependencies: [.product(name: "Markdown", package: "swift-markdown")]
+        ),
+        .target(name: "LefteyeUI", dependencies: ["LefteyeCore"]),
+        .testTarget(name: "LefteyeCoreTests", dependencies: ["LefteyeCore"]),
+        .testTarget(name: "LefteyeUITests", dependencies: ["LefteyeUI"]),
+    ]
+)
