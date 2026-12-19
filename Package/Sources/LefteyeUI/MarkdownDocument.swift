@@ -46,6 +46,7 @@ final class PageWindowController: NSWindowController, NSWindowDelegate {
     private static let frameName = "Page"
 
     init(page: PageViewController) {
+        MarkdownDocument.adopt(page)
         let window = Self.makeWindow(for: page)
         super.init(window: window)
         window.delegate = self

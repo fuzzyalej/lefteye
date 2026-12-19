@@ -60,6 +60,22 @@ targets:
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: false
         SKIP_INSTALL: true
+  LefteyeTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: AppTests
+      - path: App/Settings.swift
+      - path: App/SettingsWindow.swift
+    dependencies:
+      - package: Lefteye
+        product: LefteyeUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lefteye.LefteyeTests
+        GENERATE_INFOPLIST_FILE: true
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
 schemes:
   Lefteye:
     build:
@@ -67,3 +83,7 @@ schemes:
         Lefteye: all
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - LefteyeTests

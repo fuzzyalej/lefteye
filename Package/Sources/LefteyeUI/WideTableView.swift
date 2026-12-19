@@ -51,12 +51,11 @@ final class WideTableView: NSScrollView {
     }
 
     override func scrollWheel(with event: NSEvent) {
-        if event.phase == .began || event.phase == .mayBegin || (event.phase == [] && event.momentumPhase == []) {
-            scrollsSideways = abs(event.scrollingDeltaX) > abs(event.scrollingDeltaY)
-        } else if event.phase == .changed, event.scrollingDeltaX == 0 || event.scrollingDeltaY == 0 {
-            scrollsSideways = scrollsSideways && event.scrollingDeltaY == 0 || event.scrollingDeltaX != 0
+        if SidewaysScroll.isSideways(event, wasSideways: &scrollsSideways) {
+            super.scrollWheel(with: event)
+        } else {
+            nextResponder?.scrollWheel(with: event)
         }
-        if scrollsSideways { super.scrollWheel(with: event) } else { nextResponder?.scrollWheel(with: event) }
     }
 }
 

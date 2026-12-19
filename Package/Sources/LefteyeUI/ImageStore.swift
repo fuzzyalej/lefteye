@@ -75,6 +75,8 @@ final class ImageStore: Sendable {
         var downloadCount = 0
         var pendingCount = 0
         var waiters: [CheckedContinuation<Void, Never>] = []
+        var dimming: CGFloat = 0
+        var loadsWebImages = false
         var onChange: (@MainActor @Sendable (ImageChange) -> Void)?
     }
 
@@ -112,6 +114,16 @@ final class ImageStore: Sendable {
         set { contents.withLock { $0.onChange = newValue } }
     }
 
+    var dimming: CGFloat {
+        get { contents.withLock { $0.dimming } }
+        set { contents.withLock { $0.dimming = newValue } }
+    }
+
+    var loadsWebImages: Bool {
+        get { contents.withLock { $0.loadsWebImages } }
+        set { contents.withLock { $0.loadsWebImages = newValue } }
+    }
+
     var isBusy: Bool { contents.withLock { $0.pendingCount > 0 } }
 
     var pictureCount: Int { contents.withLock { $0.pictures.count } }
@@ -139,11 +151,15 @@ final class ImageStore: Sendable {
             return found.state
         }
         let entry = makeEntry(source)
-        return contents.withLock { contents in
+        let (state, loadsNow) = contents.withLock { contents in
+            let isNew = contents.entries[source] == nil
             let known = contents.entries[source] ?? entry
             contents.entries[source] = known
-            return known.state
+            return (known.state, isNew && contents.loadsWebImages && known.state.isClickable)
         }
+        guard loadsNow else { return state }
+        load([source])
+        return contents.withLock { $0.entries[source]?.state } ?? state
     }
 
     private func makeEntry(_ source: String) -> Entry {
@@ -335,7 +351,8 @@ extension ImageStore {
             context.fillPath()
             return
         }
-        if hasTransparency, NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua {
+        let isDark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        if hasTransparency, isDark {
             let round = min(backdropRadius, frame.width / 2, frame.height / 2)
             backdrop.setFill()
             context.addPath(CGPath(roundedRect: frame, cornerWidth: round, cornerHeight: round, transform: nil))
@@ -349,6 +366,10 @@ extension ImageStore {
         context.translateBy(x: frame.minX, y: frame.maxY)
         context.scaleBy(x: 1, y: -1)
         context.draw(image, in: CGRect(origin: .zero, size: frame.size))
+        let dimming = isDark ? self.dimming : 0
+        guard dimming > 0 else { return }
+        context.setFillColor(NSColor.black.withAlphaComponent(dimming).cgColor)
+        context.fill(CGRect(origin: .zero, size: frame.size))
     }
 }
 

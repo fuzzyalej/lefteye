@@ -19,6 +19,7 @@ public final class AttributedPage {
     private let locale: Locale
 
     var theme: Theme { style.theme }
+    var wrapsCode = true
     var isComposing: @MainActor () -> Bool = { false }
 
     var columnWidth: CGFloat {
@@ -135,6 +136,21 @@ public final class AttributedPage {
         guard let block = position(at: location)?.block, tableOffsets.indices.contains(block) else { return }
         tableOffsets[block] = offset
     }
+
+    func showsCode(in range: NSRange) -> Bool {
+        guard let first = position(at: range.location)?.block, let last = position(at: NSMaxRange(range))?.block else { return false }
+        if (first...last).contains(where: { model.blocks[$0].block.kind.isCode || model.blocks[$0].block.kind == .frontMatter }) { return true }
+        guard let text = storage.textStorage, text.length > 0 else { return false }
+        let start = max(0, range.location - 1)
+        let end = min(text.length, NSMaxRange(range) + 1)
+        var found = false
+        text.enumerateAttribute(.inlineCode, in: NSRange(location: start, length: end - start)) { value, _, stop in
+            guard value != nil else { return }
+            found = true
+            stop.pointee = true
+        }
+        return found
+    }
 }
 
 extension AttributedPage {
@@ -147,6 +163,7 @@ extension AttributedPage {
     private func rebuild() {
         writer = BlockWriter(style: style, bodyIndent: bodyIndent, images: images, locale: locale)
         writer.columnWidth = columnWidth
+        writer.wrapsCode = wrapsCode
         let neighborhood = Neighborhood(blocks: model.blocks, theme: theme)
         findDefinitions()
         let text = NSMutableAttributedString()

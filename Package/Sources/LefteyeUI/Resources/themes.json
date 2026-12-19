@@ -1,7 +1,8 @@
 {
   "version": 1,
+  "pageWidths": {"narrow": 0.85, "medium": 1, "wide": 1.2},
   "definitions": {
-    "units": "All sizes are points at text size Medium and page width Medium. Tracking is points added after each character, on top of the tracking that macOS builds into the system fonts. Weights use the CSS scale: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold.",
+    "units": "All sizes are points at text size Medium and page width Medium. Tracking is points added after each character, on top of the tracking that macOS builds into the system fonts. Weights use the CSS scale: 300 light, 400 regular, 500 medium, 600 semibold, 700 bold. pageWidths multiply layout.columnWidth for the page width setting; the gutter doesn’t change.",
     "colorNames": "A color value such as \"heading\" or \"strongLine\" is a key in colors.light or colors.dark.",
     "fontNames": "fonts.body, heading, code, and label are keys in the top-level fonts table. \"hasItalic\": false means the family has no italic face; see emphasis.",
     "spacing": "Space between two blocks, first match wins: next is a heading, its spaceBefore; previous is a heading, its spaceAfter; two list items, list.itemGap; two paragraphs, layout.paragraphGap; paragraph and list item, layout.listGap; anything else, layout.blockGap. Front matter uses frontMatter.spaceAfter and rules use rule.space above and below. The first block has no space above it.",
@@ -15,10 +16,10 @@
     "checkbox": "box, circle, and brackets (\"[ ]\" and \"[x]\" as text). Done: filled with checkboxFill, mark in checkboxMark. markLines are the strokes of the mark, as points in shares of size from the top left. The hit area is at least 24 x 24.",
     "quote": "barOffset and insets are measured from the column edge. padLeft is from the bar edge side to the text.",
     "callout": "above: title over the text. runIn: title starts the first line. side: title in a left column, sideWidth wide. frame: title sits in a gap of the top line. margin: title in the bodyIndent area, top line across the full column. lineOffset draws the left line that far outside the column. title, line, fill, and text colors are per callout type. lineColor: type uses the callout’s own line color, any other value is a color name. sidePadX is the left and right padding of the title column. The icon is an SF Symbol of iconScale x iconSize points, centered in a square of iconSize. If the first block is not a paragraph, it starts titleGap below the title.",
-    "code": "Long lines wrap; the continuation is indented by wrapIndent characters. A tab is tabWidth characters wide. languageLabel: none, corner (top right, in secondary), or frame (in a gap of the top line).",
+    "code": "Long lines wrap, unless the wrap setting is off. Then a code block that isn’t being edited keeps each line whole and scrolls sideways inside its panel; the continuation is indented by wrapIndent characters. A tab is tabWidth characters wide. languageLabel: none, corner (top right, in secondary), or frame (in a gap of the top line).",
     "table": "Tables fill the column. Line keys are widths: lineTop and lineBottom for the table, lineHeader under the header, lineRow between rows, lineColumn between columns, lineOuter around the table. lineTop, lineBottom, and lineHeader use strongLine; lineRow, lineColumn, and lineOuter use tableLine. edgePad is the padding at the outer left and right. Numbers use tabular figures. A column whose text is at most shortColumn wide doesn’t wrap if there is room. A word breaks only if it is wider than longWordShare x the table and than the space the other columns leave. If the longest words don’t fit next to each other, the table scrolls sideways, and text wraps at scrollingColumn.",
     "frontMatter": "row: pairs in one wrapping line. stack: label over value. grid: label column, labelWidth wide, then value, with \"columns\" pairs per row.",
-    "image": "Drawn at natural size, up to the column width or maxWidth. The alt text is drawn under the image, with altTracking instead of the body tracking. An image inside a line is at most inlineHeightShare x the line height high, unless it is alone. The label of an image inside a line is at most inlineLabelShare x columnWidth wide. An HTML width or height is between 1 and htmlSizeLimit x the larger of the column width and the image's natural size. In dark mode, the color imageBackdrop is drawn behind an image with transparent pixels, with the corners of radius, so that dark lines stay visible.",
+    "image": "Drawn at natural size, up to the column width or maxWidth. The alt text is drawn under the image, with altTracking instead of the body tracking. An image inside a line is at most inlineHeightShare x the line height high, unless it is alone. The label of an image inside a line is at most inlineLabelShare x columnWidth wide. An HTML width or height is between 1 and htmlSizeLimit x the larger of the column width and the image's natural size. In dark mode, the color imageBackdrop is drawn behind an image with transparent pixels, with the corners of radius, so that dark lines stay visible. When the dimming setting applies, an image in dark mode is drawn dimming darker: a black layer of that opacity covers it, after the backdrop.",
     "rule": "width null is the full column. dots draws dotCount dots.",
     "editing": "markers \"gutter\": block symbols (#, -, 1., - [ ]) hang to the left so that they end where the text starts, and the text doesn’t move. Inline symbols (**, *, ~~, `, []()) take space in the line. All symbols use the symbol color, except in code blocks, where they use codeSymbol so that they stay readable on codeFill.",
     "window": "lineWidth is the line under the title bar of a scrolled page. minWidth and minHeight are the smallest size of the page. These values don’t grow with the text size.",
@@ -171,7 +172,7 @@
       },
       "image": {
         "radius": 8, "lineWidth": 0, "altSize": 14, "altLineHeight": 20, "altItalic": false, "altTracking": 0, "altGap": 9,
-        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "row", "size": 14, "lineHeight": 20, "labelWeight": 400, "valueWeight": 500, "font": "label",
@@ -364,7 +365,7 @@
       },
       "image": {
         "radius": 0, "lineWidth": 0, "altSize": 16, "altLineHeight": 24, "altItalic": true, "altTracking": 0, "altGap": 10,
-        "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 16, "lineHeight": 25, "labelWeight": 400, "valueWeight": 400, "font": "label",
@@ -557,7 +558,7 @@
       },
       "image": {
         "radius": 3, "lineWidth": 1, "altSize": 12.5, "altLineHeight": 18, "altItalic": false, "altTracking": 0, "altGap": 6,
-        "altAlign": "left", "maxWidth": 600, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": 600, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 13, "lineHeight": 19, "labelWeight": 400, "valueWeight": 500, "font": "label",
@@ -750,7 +751,7 @@
       },
       "image": {
         "radius": 0, "lineWidth": 1, "altSize": 14, "altLineHeight": 22, "altItalic": false, "altTracking": 0, "altGap": 5,
-        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 14, "lineHeight": 22, "labelWeight": 400, "valueWeight": 400, "font": "label",
@@ -943,7 +944,7 @@
       },
       "image": {
         "radius": 18, "lineWidth": 0, "altSize": 15, "altLineHeight": 22, "altItalic": false, "altTracking": 0, "altGap": 10,
-        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 15, "lineHeight": 25, "labelWeight": 500, "valueWeight": 700, "font": "label",
@@ -1134,7 +1135,7 @@
       },
       "image": {
         "radius": 6, "lineWidth": 2, "altSize": 16, "altLineHeight": 26, "altItalic": false, "altTracking": 0, "altGap": 12,
-        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 16, "lineHeight": 28, "labelWeight": 700, "valueWeight": 400, "font": "label",
@@ -1327,7 +1328,7 @@
       },
       "image": {
         "radius": 0, "lineWidth": 0, "altSize": 13, "altLineHeight": 19, "altItalic": false, "altTracking": 0, "altGap": 9,
-        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "left", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "stack", "size": 13, "lineHeight": 19, "labelWeight": 400, "valueWeight": 700, "font": "label",
@@ -1520,7 +1521,7 @@
       },
       "image": {
         "radius": 0, "lineWidth": 1, "altSize": 15, "altLineHeight": 23, "altItalic": false, "altTracking": 0, "altGap": 10,
-        "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4
+        "altAlign": "center", "maxWidth": null, "inlineLabelShare": 0.5, "inlineHeightShare": 1.5, "htmlSizeLimit": 4, "dimming": 0.2
       },
       "frontMatter": {
         "layout": "grid", "size": 15.5, "lineHeight": 26, "labelWeight": 400, "valueWeight": 600, "font": "label",

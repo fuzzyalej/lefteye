@@ -8,8 +8,15 @@ struct FontFamily: Decodable, Sendable {
     let hasItalic: Bool
 }
 
+struct PageWidths: Decodable, Sendable {
+    let narrow: CGFloat
+    let medium: CGFloat
+    let wide: CGFloat
+}
+
 struct ThemeFile: Decodable, Sendable {
     let version: Int
+    let pageWidths: PageWidths
     let fonts: [String: FontFamily]
     let themes: [Theme]
 
@@ -22,9 +29,10 @@ struct ThemeFile: Decodable, Sendable {
         return data
     }()
 
-    static func load(scale: CGFloat) -> ThemeFile {
+    static func load(scale: CGFloat, columnScale: CGFloat = 1) -> ThemeFile {
         let decoder = JSONDecoder()
         decoder.userInfo[.themeScale] = scale
+        decoder.userInfo[.columnScale] = columnScale
         do {
             return try decoder.decode(ThemeFile.self, from: data)
         } catch {

@@ -39,6 +39,7 @@ extension BlockWriter {
             case .table: table(block, layout)
             case .frontMatter: frontMatter(block)
             case .html: html(block, layout)
+            case .code: unwrappedCode(block, layout)
             default: image(block, layout)
             }
         let attachment = BlockAttachment(content, left: layout.left, right: layout.right)

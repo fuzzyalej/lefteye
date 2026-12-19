@@ -5,10 +5,11 @@ final class PageTextView: NSTextView {
     private static let longestSettledText = 120_000
     private static let emptyEndKey = -1
 
-    private let page: AttributedPage
+    let page: AttributedPage
     private let fragments = FragmentProvider()
     private var drawnFrames: [Int: CGRect] = [:]
     private var wideTables: [Int: WideTableView] = [:]
+    var usesSmartPunctuation = false
 
     init(page: AttributedPage) {
         self.page = page
@@ -104,6 +105,7 @@ extension PageTextView {
             frames[location] = CGRect(x: 0, y: frame.minY + origin.y, width: bounds.width, height: frame.height)
         }
         placeWideTables()
+        placeWideCode()
         if let frame = emptyEnd?.frame { frames[Self.emptyEndKey] = frame }
         for (location, frame) in frames where drawnFrames[location] != frame {
             setNeedsDisplay(frame)
@@ -131,7 +133,7 @@ extension PageTextView {
         return (block, CGRect(x: left, y: origin.y + top, width: page.columnWidth, height: block.height))
     }
 
-    private func eachVisibleFragment(_ body: (BlockFragment, Int) -> Void) {
+    func eachVisibleFragment(_ body: (BlockFragment, Int) -> Void) {
         guard let layoutManager = textLayoutManager, let viewport = layoutManager.textViewportLayoutController.viewportRange else { return }
         let start = page.storage.documentRange.location
         layoutManager.enumerateTextLayoutFragments(from: viewport.location) { fragment in

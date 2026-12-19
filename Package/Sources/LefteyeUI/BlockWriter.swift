@@ -35,6 +35,7 @@ final class BlockWriter {
     }
     var objects: [ObjectKey: WeakAttachment] = [:]
     var columnWidth: CGFloat = 0
+    var wrapsCode = true
     var inlineImages: [InlineImage.Key: InlineImage] = [:]
     private let bodyIndent: CGFloat
     private var layouts: [BlockContext: BlockLayout] = [:]
@@ -65,7 +66,7 @@ final class BlockWriter {
 
     private func writeText(_ block: RenderedBlock, in context: BlockContext, endsWithNewline: Bool) -> NSAttributedString {
         let layout = layout(for: context)
-        if context.isObject { return writeObject(block, layout, endsWithNewline: endsWithNewline) }
+        if context.isObject || keepsLinesWhole(block) { return writeObject(block, layout, endsWithNewline: endsWithNewline) }
         if !block.isActive, context.kind.isCode || block.runs.isEmpty {
             return writePlain(endsWithNewline ? block.text + "\n" : block.text, layout)
         }
@@ -105,7 +106,7 @@ final class BlockWriter {
         return output
     }
 
-    private func writeHTMLObject(_ block: RenderedBlock, _ layout: BlockLayout, endsWithNewline: Bool) -> NSAttributedString {
+    private func writeObjectLines(_ block: RenderedBlock, _ layout: BlockLayout, endsWithNewline: Bool) -> NSAttributedString {
         let object = object(for: block, layout)
         let text = block.text as NSString
         let output = NSMutableAttributedString(string: endsWithNewline ? block.text + "\n" : block.text)
@@ -133,7 +134,9 @@ final class BlockWriter {
     }
 
     private func writeObject(_ block: RenderedBlock, _ layout: BlockLayout, endsWithNewline: Bool) -> NSAttributedString {
-        guard block.block.kind != .html else { return writeHTMLObject(block, layout, endsWithNewline: endsWithNewline) }
+        guard block.block.kind != .html, !keepsLinesWhole(block) else {
+            return writeObjectLines(block, layout, endsWithNewline: endsWithNewline)
+        }
         let paragraph = NSMutableParagraphStyle()
         paragraph.setParagraphStyle(paragraphStyle(layout, hang: 0, firstLineIndent: 0, growsWithImages: true))
         paragraph.minimumLineHeight = 0
@@ -178,6 +181,35 @@ final class BlockWriter {
 }
 
 extension BlockWriter {
+    private func keepsLinesWhole(_ block: RenderedBlock) -> Bool {
+        guard !wrapsCode, !block.isActive, !block.text.isEmpty, case .code = block.block.kind else { return false }
+        return true
+    }
+
+    func unwrappedCode(_ block: RenderedBlock, _ layout: BlockLayout) -> UnwrappedCode {
+        var attributes = attributes([], layout.text)
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byClipping
+        if layout.tabInterval > 0 {
+            paragraph.tabStops = (1...Self.tabStopCount).map { NSTextTab(textAlignment: .left, location: layout.tabInterval * CGFloat($0)) }
+            paragraph.defaultTabInterval = layout.tabInterval
+        }
+        attributes[.paragraphStyle] = paragraph
+        let text = block.text as NSString
+        var lines: [UnwrappedCode.Line] = []
+        var start = 0
+        while start <= text.length {
+            let breakAt = text.range(of: "\n", range: NSRange(location: start, length: text.length - start)).location
+            let end = breakAt == NSNotFound ? text.length : breakAt
+            let line = NSAttributedString(string: text.substring(with: NSRange(location: start, length: end - start)), attributes: attributes)
+            let typeset = TypesetText(line, lineHeight: layout.text.lineHeight, baseline: style.font(layout.text).baseline(inLineOf: layout.text.lineHeight))
+            lines.append(UnwrappedCode.Line(text: typeset, start: start))
+            start = end + 1
+        }
+        let map = block.map
+        return UnwrappedCode(lines, lineHeight: layout.text.lineHeight) { map.source(forDisplay: $0) }
+    }
+
     private func attributes(_ styles: Set<Run.Style>, _ base: TextStyle) -> Attributes {
         let key = RunKey(styles: styles, text: base)
         if let attributes = runAttributes[key] { return attributes }

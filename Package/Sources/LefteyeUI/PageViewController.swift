@@ -8,13 +8,15 @@ public final class PageViewController: NSViewController {
     let textView: PageTextView
     let scrollView = NSScrollView()
     private let titleLine = NSBox()
-    private var baseTheme: Theme
-    private var zoom = Zoom.standard
+    var baseTheme: Theme
+    var zoom = Zoom.standard
+    var appliedOptions = PageOptions()
 
     public var theme: Theme {
         get { baseTheme }
         set {
             baseTheme = newValue
+            page.images.dimming = options.dimming
             restyle()
         }
     }
@@ -50,6 +52,8 @@ public final class PageViewController: NSViewController {
         scrollView.documentView = textView
         view.addSubview(scrollView)
         addTitleLine()
+        textView.useEditing(options)
+        page.images.dimming = options.dimming
     }
 
     public override func viewDidAppear() {
@@ -103,13 +107,13 @@ public final class PageViewController: NSViewController {
 extension PageViewController: NSMenuItemValidation {
     @objc public func makeTextBigger(_ sender: Any?) { use(zoom.bigger) }
     @objc public func makeTextSmaller(_ sender: Any?) { use(zoom.smaller) }
-    @objc public func makeTextStandardSize(_ sender: Any?) { use(.standard) }
+    @objc public func makeTextStandardSize(_ sender: Any?) { use(appliedOptions.textSize.zoom) }
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(makeTextBigger): zoom != zoom.bigger
         case #selector(makeTextSmaller): zoom != zoom.smaller
-        case #selector(makeTextStandardSize): zoom != .standard
+        case #selector(makeTextStandardSize): zoom != appliedOptions.textSize.zoom
         default: true
         }
     }
@@ -120,10 +124,10 @@ extension PageViewController: NSMenuItemValidation {
         restyle()
     }
 
-    private func restyle() {
+    func restyle() {
         let selection = textView.selectedRanges
         keepingTopLineInPlace {
-            page.use(zoom == .standard ? baseTheme : baseTheme.scaled(by: zoom.scale))
+            page.use(effectiveTheme)
             textView.useTheme()
             textView.selectedRanges = selection
             textView.settleHeight()
@@ -183,11 +187,11 @@ extension PageViewController: NSMenuItemValidation {
     }
 }
 
-struct Zoom: Equatable {
-    private static let scales: [CGFloat] = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3]
+struct Zoom: Hashable, Sendable {
+    static let scales: [CGFloat] = [0.75, 0.85, 1, 1.15, 1.3, 1.5, 1.75, 2, 2.5, 3]
     static let standard = Zoom(index: 2)
 
-    private let index: Int
+    let index: Int
 
     var scale: CGFloat { Self.scales[index] }
     var bigger: Zoom { Zoom(index: min(index + 1, Self.scales.count - 1)) }

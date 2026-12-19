@@ -51,7 +51,7 @@ extension Theme {
     }
 
     struct Layout: Decodable, Sendable {
-        @WholePoints var columnWidth: CGFloat
+        @ColumnPoints var columnWidth: CGFloat
         @WholePoints var bodyIndent: CGFloat
         @WholePoints var gutter: CGFloat
         @WholePoints var topInset: CGFloat
@@ -282,6 +282,7 @@ extension Theme {
         let inlineLabelShare: CGFloat
         let inlineHeightShare: CGFloat
         let htmlSizeLimit: CGFloat
+        let dimming: CGFloat
     }
 
     struct FrontMatter: Decodable, Sendable {

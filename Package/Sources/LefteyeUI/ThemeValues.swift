@@ -19,6 +19,15 @@ struct WholePoints: Decodable, Equatable, Sendable {
 }
 
 @propertyWrapper
+struct ColumnPoints: Decodable, Equatable, Sendable {
+    let wrappedValue: CGFloat
+
+    init(from decoder: any Decoder) throws {
+        wrappedValue = try CGFloat(from: decoder).scaled(by: decoder.themeScale * decoder.columnScale, steps: 1)
+    }
+}
+
+@propertyWrapper
 struct HalfPoints: Decodable, Equatable, Sendable {
     let wrappedValue: CGFloat
 
@@ -39,11 +48,16 @@ struct OptionalWholePoints: Decodable, Equatable, Sendable {
 
 extension CodingUserInfoKey {
     static let themeScale = CodingUserInfoKey(rawValue: "com.lefteye.themeScale")!
+    static let columnScale = CodingUserInfoKey(rawValue: "com.lefteye.columnScale")!
 }
 
 extension Decoder {
     fileprivate var themeScale: CGFloat {
         userInfo[.themeScale] as? CGFloat ?? 1
+    }
+
+    fileprivate var columnScale: CGFloat {
+        userInfo[.columnScale] as? CGFloat ?? 1
     }
 }
 
