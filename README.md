@@ -16,6 +16,21 @@ Lefteye is a native macOS app that opens a markdown file as a typeset page and l
 - **Symbols only where you type.** Markdown symbols such as `##` and `**` appear only in the block you're editing. They hang in the margin, so the text doesn't move.
 - **Plain markdown stays plain.** Lefteye saves a normal `.md` file. It changes only the lines you edit, and it keeps the file's encoding and line endings.
 - **Works with VoiceOver.** VoiceOver reads headings, lists, checkboxes, links, tables, images, and callouts, with rotors for headings, links, tables, and images.
+- **Print the page.** Choose **File** > **Print** to print the typeset page, not the markdown. It prints in the window's theme, in its light look, on white paper. Wide tables and tall images shrink to fit the page.
+
+When you click a block, it shows its markdown. The list number, the `**` around bold text, and the link address appear only there, and the number hangs in the margin:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/editing-dark.png">
+  <img src="docs/images/editing.png" alt="A numbered list item open for editing. Its number, bold markers, and link syntax show in gray, and the number sits in the left margin. The other blocks show no symbols." width="808">
+</picture>
+
+Front matter, callouts, tables, and images are part of the page. An image can also sit inside a sentence, as markdown or as an HTML `<img>` tag:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/blocks-dark.png">
+  <img src="docs/images/blocks.png" alt="A page with front matter shown as a row of properties, the Lefteye icon inside a sentence, an Important callout, and a table with three columns" width="808">
+</picture>
 
 ## Install
 
@@ -73,6 +88,31 @@ Choose a theme in **Settings** > **Appearance**. Every theme has a light and a d
 | Briefing | Plans and proposals. Big headings in the margin, so you find your place fast. |
 | Draft | First drafts. Typewriter letters and double-spaced lines. |
 
+Here is the same page in four of the themes:
+
+<table>
+<tr>
+<td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/theme-chapter-dark.png">
+  <img src="docs/images/theme-chapter.png" alt="Notes in the Chapter theme: a serif typeface, an italic second heading, and a tip between two thin rules" width="400">
+</picture></td>
+<td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/theme-lamp-dark.png">
+  <img src="docs/images/theme-lamp.png" alt="Notes in the Lamp theme: a warm, dim page with warm-colored headings, round checkboxes, and a tip on a rounded panel" width="400">
+</picture></td>
+</tr>
+<tr>
+<td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/theme-draft-dark.png">
+  <img src="docs/images/theme-draft.png" alt="Notes in the Draft theme: typewriter letters, double-spaced lines, and a tip with a bar on its left" width="400">
+</picture></td>
+<td><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/theme-console-dark.png">
+  <img src="docs/images/theme-console.png" alt="Notes in the Console theme: one monospaced typeface, the title on a colored bar, text checkboxes, and a tip in a framed box" width="400">
+</picture></td>
+</tr>
+</table>
+
 ## Settings
 
 Open **Lefteye** > **Settings** (Command-Comma). Changes apply at once to every open window.
@@ -92,6 +132,8 @@ Open **Lefteye** > **Settings** (Command-Comma). Changes apply at once to every 
 | Open a file | Command-O |
 | Save | Command-S |
 | Duplicate | Command-Shift-S |
+| Page setup | Command-Shift-P |
+| Print | Command-P |
 | Close the window | Command-W |
 | Settings | Command-Comma |
 | Lefteye Help | Command-Question mark |
@@ -150,11 +192,12 @@ macOS 15 or later, on Apple silicon or Intel.
 
 ## Known limits
 
-- Very large single tables or code blocks are slow to edit.
-- Very long single lines are slow.
-- An `<img>` tag inside a paragraph shows as HTML.
+- Clicking into a very large table or code block, such as one with thousands of rows or lines, causes a short pause. Clicking into a paragraph of hundreds of kilobytes takes about half a second.
+- Pressing Return inside a paragraph of hundreds of kilobytes is slow.
+- A file with a paragraph of hundreds of kilobytes near the top takes about 1.5 seconds to show.
+- While you edit a very large block, its long lines wrap early, every few hundred words. They wrap normally again when you stop editing. A very long line without spaces can still be slow to edit.
+- When you print, a table row or front matter taller than a page is cut at the page edge.
 - Saving a 60,000-line file with mixed line endings can be slow after you paste a moved section.
-- Printing isn't available yet.
 - Lefteye is tested on macOS 27. It should work on macOS 15 or later.
 
 ## Why Lefteye?

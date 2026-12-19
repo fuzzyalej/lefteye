@@ -48,11 +48,11 @@ You can also open `Lefteye.xcodeproj` in Xcode and run the **Lefteye** scheme.
 | `App/` | The app: menus, document window, and Settings. A thin shell around `LefteyeUI`. |
 | `CLI/` | The `lefteye` command. The app carries it in `Lefteye.app/Contents/Helpers`. |
 | `Package/Sources/LefteyeCore/` | Source text, blocks, rendering, the position map, and the page model. Foundation only. |
-| `Package/Sources/LefteyeUI/` | The page in TextKit 2, themes, images, tables, and front matter. |
+| `Package/Sources/LefteyeUI/` | The page in TextKit 2, themes, images, tables, front matter, and printing. |
 | `Package/Sources/LefteyeCommand/` | Argument parsing and paths for the `lefteye` command. |
 | `Package/Sources/PageSnapshot/` | `page-snapshot`, which draws a page to PNG files without a window. |
 | `Package/Tests/`, `AppTests/` | Tests and their fixtures. |
-| `packaging/`, `scripts/` | The Homebrew formula template, the release script, and the packaging test. See [docs/releasing.md](docs/releasing.md). |
+| `packaging/`, `scripts/` | The Homebrew formula template, the release script, the packaging test, and the screenshot script. See [docs/releasing.md](docs/releasing.md). |
 
 ## Run the tests
 
@@ -60,7 +60,7 @@ Run the first two commands before every pull request. Run the other two when you
 
 | Command | What it tests | What it needs and touches |
 |---|---|---|
-| `swift test --package-path Package --no-parallel` | `LefteyeCore`, `LefteyeUI`, and `LefteyeCommand` | About 1.5 GB of memory. Nothing outside the repository. Windows stay off screen. Takes about 10 minutes. |
+| `swift test --package-path Package --no-parallel` | `LefteyeCore`, `LefteyeUI`, and `LefteyeCommand` | About 1.5 GB of memory. Windows stay off screen. The printing tests print to PDF files in a temporary folder, with no printer and no print panel. Nothing else outside the repository. Takes about 10 minutes. |
 | `xcodebuild -scheme Lefteye -derivedDataPath build test` | The Settings and menu tests in `AppTests/` | Run `xcodegen` first. The tests use their own preferences and a stand-in for the default app, so your settings don't change. |
 | `sh CLI/test.sh` | The `lefteye` command | Quit Lefteye first. The test builds a copy with the bundle identifier `com.lefteye.Lefteye.cli-test` in a temporary folder, and opens its windows for about 30 seconds. Don't type while it runs. To check window names, your terminal needs Accessibility permission. Without it, the test skips those checks. Afterward it removes the copy and its preferences. It doesn't change `/usr/local/bin`. |
 | `sh packaging/test.sh` | The release build, disk image, and Homebrew formula | Needs Homebrew, a committed working tree, and Accessibility and Automation permission for your terminal. `lefteye` must not be installed with Homebrew. The test writes to `build/release` and `packaging/lefteye.rb`, installs the formula from a temporary tap named `lefteye-test/local`, and opens a copy of the app with the bundle identifier `com.lefteye.packaging-test`. It removes the formula and the tap afterward, even if a step fails. |
@@ -71,27 +71,38 @@ To run one group of tests, add `--filter`, for example `swift test --package-pat
 
 ### Speed tests
 
-The speed tests check the speed budgets for opening, typing, scrolling, reverting, replacing, and restyling large files. They run only in a release build, and only when `LEFTEYE_SPEED` is set:
+The speed tests check the speed budgets for opening, typing, scrolling, reverting, replacing, and restyling large files, and for typing in large blocks. They run only in a release build, and only when `LEFTEYE_SPEED` is set:
 
 ```sh
 LEFTEYE_SPEED=1 swift test --package-path Package -c release --no-parallel --filter SpeedTests
 ```
 
-They take several minutes, need about 1.7 GB of memory, and keep their windows off screen. Each result is a `SPEED` line in the output. To test only some files, set `LEFTEYE_SPEED_FILES` to a comma-separated list of `fixtures100K`, `fixtures1000K`, `fixtures5000K`, and `dense5000K`. The Replace All test always runs.
+They take several minutes, need about 1.7 GB of memory, and keep their windows off screen. Each result is a `SPEED` line in the output. To test only some files, set `LEFTEYE_SPEED_FILES` to a comma-separated list of `fixtures100K`, `fixtures1000K`, `fixtures5000K`, and `dense5000K`. Two tests ignore this list and always run: `replaceAll`, and `keystrokeInLargeBlock`, which types in a 5,000-row table, a 20,000-line code block, and a line of about 500 KB.
 
-Run the speed tests when you change how the page opens, lays out, or applies edits.
+Run the speed tests when you change how the page opens, lays out, or applies edits, or how a block renders.
 
-## Update the README screenshot
+## Update the README screenshots
 
-The screenshot is drawn from `docs/images/sample.md` in the Plain theme:
+`page-snapshot` draws every screenshot in the README from a sample file in `docs/images/`:
+
+| Screenshot | Sample | Options |
+|---|---|---|
+| `screenshot.png` | `sample.md` | None. The Plain theme. |
+| `editing.png` | `release-checklist.md` | `--active "Run the packaging"`, which opens the second list item for editing. |
+| `blocks.png` | `handbook.md` | None. The inline image is `docs/icon/lefteye-512.png`. |
+| `theme-chapter.png`, `theme-console.png`, `theme-lamp.png`, `theme-draft.png` | `field-notes.md` | `--theme <id> --width 720`, then resized to 800 pixels wide. |
+
+Each screenshot has a dark version with the same name and `-dark` at the end, such as `editing-dark.png`.
+
+To draw all of them again, run:
 
 ```sh
-swift run --package-path Package page-snapshot docs/images/sample.md /tmp/lefteye-shots
-cp /tmp/lefteye-shots/sample-light.png docs/images/screenshot.png
-cp /tmp/lefteye-shots/sample-dark.png docs/images/screenshot-dark.png
+sh scripts/screenshots.sh
 ```
 
-For more `page-snapshot` options, see [docs/themes.md](docs/themes.md#check-a-theme).
+The script builds `page-snapshot`, overwrites the PNG files in `docs/images/`, and prints their paths. It needs only `swift` and `sips`, which comes with macOS. Open each new file and check it before you commit it. To keep the repository small, keep each file under about 400 KB.
+
+To change a screenshot, edit its sample file or its line in `scripts/screenshots.sh`. For more `page-snapshot` options, see [docs/themes.md](docs/themes.md#check-a-theme).
 
 ## Code rules
 

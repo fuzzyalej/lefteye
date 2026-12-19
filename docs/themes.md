@@ -36,7 +36,7 @@ Each theme has an `id`, a `name`, a `number`, and a one-sentence `purpose`. The 
 | Section | What it controls |
 |---|---|
 | `fonts` | Which entries of the top-level `fonts` table to use for `body`, `heading`, `code`, and `label` text. |
-| `layout` | Column width, gutter, top and bottom inset, gaps between blocks, body indent, and first-line indent. |
+| `layout` | Column width, gutter, top and bottom inset, gaps between blocks, body indent, first-line indent, and the margin in narrow windows and on paper. |
 | `body`, `strong`, `emphasis`, `strike`, `link` | Paragraph text and inline styles. `emphasis` can use the italic face, a slant, or an underline. |
 | `inlineCode` | Size, fill, padding, and corner radius of code inside a line. |
 | `headings` | One entry for each level from 1 to 6: font, size, weight, color, space, underline, rules, fill, and whether the heading hangs in the margin. |
@@ -63,6 +63,17 @@ The tests in `Package/Tests/LefteyeUITests/ThemeTests.swift` check every theme:
 - **Unique names.** IDs and names are unique, and `Theme.all` follows the order of the file.
 
 `ThemeSwitchTests.swift` also checks that switching to a theme looks exactly like opening a file in that theme.
+
+## How a theme prints
+
+**File** > **Print** uses the window's theme, with these changes:
+
+- **Light colors.** The page prints in the theme's `colors.light`, also in Dark Mode.
+- **Smallest text size.** Sizes are scaled to 75%, whatever the user's text size and zoom.
+- **Paper width.** The **Page width** setting doesn't apply. The column is the printable width of the paper, less `layout.narrowMargin` on each side.
+- **White paper.** The page color isn't printed. Other fills, such as code, callout, heading, and table fills, are printed.
+
+So a theme's light colors must also read well on white. To check, open a file in the theme and choose **File** > **Print**, then look at the preview.
 
 ## Check a theme
 

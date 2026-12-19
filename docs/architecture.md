@@ -16,11 +16,11 @@ Lefteye hides markdown symbols by removing them from the displayed text, not by 
 
 | Module | Depends on | Job |
 |---|---|---|
-| `LefteyeCore` | Foundation, swift-markdown | Source text, blocks, rendering to display text, the position map, and the page model. No AppKit, so it's fast to test. |
-| `LefteyeUI` | `LefteyeCore`, AppKit | Draws the page in one `NSTextView` with TextKit 2, handles input, and holds themes. |
+| `LefteyeCore` | Foundation, swift-markdown | Source text, blocks, rendering to display text, the position map, the page model, and reading `<img>` tags. No AppKit, so it's fast to test. |
+| `LefteyeUI` | `LefteyeCore`, AppKit | Draws the page in one `NSTextView` with TextKit 2, handles input, holds themes, and prints the page. |
 | `LefteyeCommand` | Foundation | Arguments and paths for the `lefteye` command. |
 | `PageSnapshot` | `LefteyeCore`, `LefteyeUI` | The `page-snapshot` tool, which draws a page to PNG files without a window. |
-| App target | `LefteyeUI`, `LefteyeCommand` | A thin shell: menus, Settings, and the terminal command installer. The document class, `MarkdownDocument`, is in `LefteyeUI`. |
+| App target | `LefteyeUI`, `LefteyeCommand` | A thin shell: menus, Settings, and the terminal command installer. The document class, `MarkdownDocument`, and its print operation are in `LefteyeUI`. |
 
 ## Offsets
 
@@ -82,18 +82,9 @@ A block renders in one of two ways:
 | Code fences | Removed. The content shows as code. | Shown |
 | Tables, front matter, and block images | One object character, drawn by the page | The source, in the code font |
 
+In an active [large block](#large-blocks), long lines are also split into shorter display lines. See [Long lines](#long-lines).
+
 Reference links work in every block, because the renderer gets the document's link definitions. All blocks render in one batch that swift-markdown parses at once, which is much faster than one parse per block.
-
-### Images in text
-
-In an inactive block, an image inside text shows as one U+FFFC object character. This holds for a markdown image, such as `![Logo](logo.png)`, and for an HTML `<img>` tag, such as `Text <img src="logo.png" width="40"> more`.
-
-- The character is one replaced piece in the position map, and its source is the whole image syntax. Selecting, copying, or deleting the character takes the whole `![…](…)` or `<img …>` source. Typing next to it never splits the syntax.
-- A markdown image gets the run style `image(source:alt:)`. An `<img>` tag gets `htmlImage(HTMLImage)`, which also keeps the `width` and `height` attributes. `HTMLImage(tag:)` reads the tag with the same parser as HTML blocks, `HTMLImages`.
-- A tag without `src`, and all other inline HTML such as `<b>` or `<kbd>`, still shows as source with the `symbol` style. `<br>` is still a line break.
-- In the active block, both kinds of image show their source.
-
-The page draws both kinds as an `InlineImage` attachment, with the same loading rules, the alt text for VoiceOver, and the alt text for find. The size of an `<img>` tag works as in an HTML block, in pixels or as a share of the column width. Next to text, an image is at most the theme's `inlineHeightShare` times the line height.
 
 ### The position map
 
@@ -152,6 +143,17 @@ If only part of an element is selected, its symbols stay. In `a **bc** d`, delet
 
 **Active.** When you click the block, it shows its source: `a **b** c`. The stars have the `symbol` style, which the theme draws dimmed, and `b` keeps `strong`. The map is one copied piece, `0..<9` to `0..<9`, so every offset maps to itself.
 
+### Images in text
+
+In an inactive block, an image inside text shows as one U+FFFC object character. This holds for a markdown image, such as `![Logo](logo.png)`, and for an HTML `<img>` tag, such as `Text <img src="logo.png" width="40"> more`.
+
+- The character is one replaced piece in the position map, and its source is the whole image syntax. Selecting, copying, or deleting the character takes the whole `![…](…)` or `<img …>` source. Typing next to it never splits the syntax.
+- A markdown image gets the run style `image(source:alt:)`. An `<img>` tag gets `htmlImage(HTMLImage)`, which also keeps the `width` and `height` attributes. `HTMLImage(tag:)` reads the tag with `HTMLImages`, the same parser that finds HTML blocks of only images.
+- A tag without `src`, and all other inline HTML such as `<b>` or `<kbd>`, still shows as source with the `symbol` style. `<br>` is still a line break.
+- In the active block, both kinds of image show their source.
+
+The page draws both kinds as an `InlineImage` attachment, with the same [loading rules](#blockcontent) as block images, the alt text for VoiceOver, and the alt text for find. The size of an `<img>` tag works as in an HTML block, in pixels or as a share of the column width, up to the theme's `htmlSizeLimit`. Next to text, an image is at most the theme's `inlineHeightShare` times the line height.
+
 ## PageModel
 
 `PageModel` owns the source and the rendered blocks. It runs on the main actor.
@@ -172,11 +174,11 @@ If only part of an element is selected, its symbols stay. In `a **bc** d`, delet
 
 ### Apply and reparse
 
-`apply` must be fast enough for every keystroke. It parses only a small region around the edit, from a block without containers above to one below, renders the changed blocks, and shifts the ranges of later blocks. Unchanged blocks are reused. It returns `PageChange` values: ranges of block indexes to replace, with the new blocks.
+`apply` must be fast enough for every keystroke. It parses only a small region around the edit, from a block without containers above to one below, renders the changed blocks, and shifts the ranges of later blocks. Unchanged blocks are reused. It returns `PageChange` values: ranges of block indexes to replace, with the new blocks. A region is at most 64 KB. An edit inside a longer block, such as a 5,000-row table, takes another path. See [Large blocks](#large-blocks).
 
 A step with more than 256 edits, such as Replace All, skips the work for each edit's region. It applies the text and parses the whole source once.
 
-A region can be wrong when an edit reaches further than it looks, such as an unclosed code fence. So 50 ms after the last keystroke, the page calls `reparse`. It parses the whole source on a background task. If the source changed while it ran, the result is dropped. Otherwise it replaces only the blocks that differ.
+A region can be wrong when an edit reaches further than it looks, such as an unclosed code fence. So 50 ms after the last keystroke, the page calls `reparse`. It parses the whole source on a background task. If the source changed while it ran, the result is dropped. Otherwise it replaces only the blocks that differ, and every provisional block from a [splice](#large-blocks).
 
 ### Edit rules
 
@@ -240,7 +242,7 @@ Revert to Saved, and any reread of an open file, goes through `PageTextView.repl
 `PageFinder` is the page's `NSTextFinderClient`. The system find bar searches the text from `PageModel.findText(_:)`, one string for each block, joined with line breaks:
 
 - Each block gives its text as it reads when it isn't active. So `bold` finds `**bold**` in the active block too.
-- A table gives its source. Front matter gives its lines between the `---` lines. An image gives its alt text.
+- A table gives its source. Front matter gives its lines between the `---` lines. An image, including an [image in text](#images-in-text), gives its alt text.
 - If the text you see has no match, find searches the markdown source instead. **Search Markdown Source** in the Find menu always searches the source.
 
 Replacing a match works like selecting the match's text on the page and typing the replacement. `PageModel.replacements(of:with:)` turns every match into source edits through `SelectionEditor`, so the [edit rules](#edit-rules) apply. One rule is added: if the replacement isn't empty and the match covers the whole text of one or more inline elements, the replacement goes inside the innermost element. Replacing `bold` in `**bold**` with `big` gives `**big**`, and a link keeps its address. An empty replacement removes the element.
@@ -280,9 +282,11 @@ The content itself conforms to `BlockContent`:
 | `HTMLLinesContent` | HTML blocks that hold only images, such as a centered logo and badges at the top of a README. Other HTML shows as code. |
 | `UnwrappedCode` | Code blocks when **Wrap long code lines** is off. Long lines scroll sideways inside the block. |
 
-`BlockContent` reports its height for a width, draws its background and foreground, maps a point to a source offset for clicks, and reports image clicks. The fragment draws the content, so a 5,000-row table draws only the rows on screen.
+`BlockContent` reports its height for a width, draws its background and foreground, maps a point to a source offset for clicks, and reports image clicks. The fragment draws the content, so a 5,000-row table draws only the rows on screen. `prepareForPaper(pageHeight:)` changes how the content draws on paper. See [Printing](#printing).
 
-Images decode off the main thread at display size. A web image loads only after you click it, or when you open the file if **Load images from the web** is set to **Always**. All windows share one ephemeral `URLSession`, `WebImageLoader.shared`, with no cookies, no cache, and an empty `Accept-Language` header. Each page's `ImageStore` keeps its downloads in a temporary folder and removes it when the page closes.
+An image inside text isn't block content. It's an `InlineImage` attachment. See [Images in text](#images-in-text).
+
+Images decode off the main thread at display size, except while the page prints. A web image loads only after you click it, or when you open the file if **Load images from the web** is set to **Always**. All windows share one ephemeral `URLSession`, `WebImageLoader.shared`, with no cookies, no cache, and an empty `Accept-Language` header. Each page's `ImageStore` keeps its downloads in a temporary folder and removes it when the page closes.
 
 ### Large pages
 
@@ -298,7 +302,9 @@ A change of theme, text size, page width, or code wrapping restyles a large page
 
 ### Large blocks
 
-A block of 64 KB or more, such as a 5,000-row table, a 20,000-line code block, or a 500 KB paragraph, is a large block. Rendering it again on every keystroke takes tens to hundreds of milliseconds, and TextKit 2 lays out a whole paragraph after each edit. So an edit inside the active large block takes a shorter path:
+[Large pages](#large-pages) covers files with many blocks. This section covers one big block.
+
+A block of 64 KB or more, such as a 5,000-row table, a 20,000-line code block, or a 500 KB paragraph, is a large block. Rendering it again on every keystroke takes tens to hundreds of milliseconds, and TextKit 2 lays out a whole paragraph after each edit. The region around an edit in a large block is longer than 64 KB, so `apply` can't use it. Instead, an edit inside the active large block takes a shorter path:
 
 1. `Page.apply` splices the rendered block instead of rendering it again. `RenderedBlock.spliced(_:with:removed:)` puts the new source into the displayed text, shifts the runs after the edit, and keeps the map one to one. It returns a `BlockSplice`: the display range that changed, before and after the edit. The `PageChange` carries it.
 1. `AttributedPage.apply` replaces only the text in that range. `BlockWriter.write(_:in:endsWithNewline:paragraphsAround:)` writes only the paragraphs around it, and only attributes that differ reach the storage.
@@ -340,14 +346,14 @@ Say block 3 is active and you type `x`.
 1. The edit is inside the active block and maps straight to the source, so the text view inserts `x` itself. This keeps input methods, such as Japanese input, working.
 1. `AttributedPage.recordEdit(inStorage:replacementLength:)` notes the change in the storage.
 1. `PageModel.apply` gets the matching `SourceEdit`. It re-parses the region, renders block 3 again, and returns the page changes and the inverse edit. In a [large block](#large-blocks), it splices the rendered block instead.
-1. `AttributedPage.apply(_:around:)` updates the characters and attributes that differ, such as a new `symbol` run when you finish typing `**`.
+1. `AttributedPage.apply(_:around:)` updates the characters and attributes that differ, such as a new `symbol` run when you finish typing `**`. For a spliced block, it writes only the changed range and the paragraphs around it.
 1. The inverse edit goes to the document's undo manager. Typing without a pause is one undo step.
-1. 50 ms after the last keystroke, `PageModel.reparse` checks the whole file. It never runs while an input method is composing text.
+1. 50 ms after the last keystroke, `PageModel.reparse` checks the whole file, and a spliced paragraph gets its exact styles. It never runs while an input method is composing text.
 1. The document autosaves through `SourceText.encode`.
 
 Every other edit takes a different path at step 2. Typing over a selection that spans blocks, Delete, paste, cut, and drop all go through `PageTextView.perform`. It calls `PageModel.edits(replacing:_:with:)` to get source edits under the [edit rules](#edit-rules), applies them with `PageModel.apply`, updates the page, and selects the new source range.
 
-Clicks follow the same idea. A click activates the block at the clicked character, and the block's top stays where it was within a point. Escape deactivates it. Command-click opens a link.
+Clicks follow the same idea. A click activates the block at the clicked character, and the block's top stays where it was within a point. The block renders whole when it becomes active, which is slow for a [large block](#large-blocks). Escape deactivates it. Command-click opens a link.
 
 ## Opening links
 
@@ -377,10 +383,12 @@ The page stays one `NSTextView`, which VoiceOver reads as a text area. `PageAcce
 
 - **Whole document.** The print view reads `PageModel.wholeSource`, including the part of a large file that's still loading, and lays out all of it. [Large pages](#large-pages) rules don't apply.
 - **Look.** It uses the window's theme in its light appearance, at the smallest text size (75%). It doesn't fill the page color, so the paper stays white and the text is dark in every theme and in Dark Mode.
-- **Width.** The column is the printable width of the paper, less the theme's `narrowMargin` on each side. The scale in Page Setup changes that width.
+- **Width.** The column is the printable width of the paper, less the theme's `narrowMargin` on each side, or the `gutter` if that's smaller. The scale in Page Setup changes that width.
 - **Page breaks.** A page ends at the last allowed place that fits: the top of a block, a line in a text block, a table row after the first data row, or a row of HTML images. A page never breaks right after a heading. In a paragraph of three or more lines, a page never leaves the first or the last line alone. If no allowed place fits, the page ends at the last line that fits, and only then at the page height.
 - **Blocks on paper.** Before layout, the print view calls `BlockContent.prepareForPaper(pageHeight:)` on every block object, and sets the page height on every inline image:
   - A table too wide for the column is scaled down to fit, border included, because paper can't scroll sideways.
   - An image taller than a page is scaled down to fit one page, caption included.
   - A web image that isn't loaded prints only its alt text, in the caption style. Without alt text, it prints nothing.
-- **Images.** The print view shares the window's `ImageStore`, so downloaded web images print. While the view draws, `ImageStore.printing(atScale:_:)` decodes images at once, at 4 pixels per point, instead of in the background.
+- **Images.** The print view shares the window's `ImageStore`, so downloaded web images print. While the view draws, `ImageStore.printing(atScale:_:)` decodes images at once, at 4 pixels per point, instead of in the background. This covers [images in text](#images-in-text) too.
+
+Two things are still cut at the page height, because they have no allowed break inside: a table row taller than a page, and front matter taller than a page.
