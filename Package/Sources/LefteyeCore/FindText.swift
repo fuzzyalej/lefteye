@@ -299,7 +299,7 @@ struct FindBlock: Sendable {
             return
         }
         let images = rendered.runs.filter { run in
-            run.range.count == 1 && run.styles.contains { if case .image = $0 { true } else { false } }
+            run.range.count == 1 && run.styles.contains(where: \.isImage)
         }
         guard !images.isEmpty else {
             text = rendered.text
@@ -350,8 +350,11 @@ struct FindBlock: Sendable {
     }
 
     private static func altText(of display: Range<Int>, in rendered: RenderedBlock) -> (text: String, start: Int) {
-        let element = rendered.map.sourceRange(forDisplay: display)
         let units = Array(rendered.source.utf16)
+        if rendered.runs.contains(where: { $0.range == display && $0.styles.contains(where: \.isHTMLImage) }) {
+            return htmlAltText(of: rendered.map.innerSourceRange(forDisplay: display), in: units)
+        }
+        let element = rendered.map.sourceRange(forDisplay: display)
         guard element.upperBound <= units.count, element.count >= 4, units[element.lowerBound] == 0x21, units[element.lowerBound + 1] == 0x5B
         else { return ("", element.lowerBound) }
         let start = element.lowerBound + 2
@@ -369,6 +372,14 @@ struct FindBlock: Sendable {
             end -= 1
         }
         return (String(decoding: units[start..<max(start, end)], as: UTF16.self), start)
+    }
+
+    private static func htmlAltText(of tag: Range<Int>, in units: [UInt16]) -> (text: String, start: Int) {
+        guard tag.upperBound <= units.count, let alt = HTMLImage.altRange(inTag: String(decoding: units[tag], as: UTF16.self)) else {
+            return ("", tag.lowerBound)
+        }
+        let start = tag.lowerBound + alt.lowerBound
+        return (String(decoding: units[start..<(tag.lowerBound + alt.upperBound)], as: UTF16.self), start)
     }
 
     func displayOffset(at offset: Int, isEnd: Bool) -> Int? {

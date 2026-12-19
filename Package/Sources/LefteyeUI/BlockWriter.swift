@@ -89,7 +89,7 @@ final class BlockWriter {
             var attributes = attributes(styles, style)
             if let source = styles.imageSource, let alt = styles.imageText {
                 let key = InlineImage.Key(
-                    source: source, alt: alt, text: style, insets: insets, isAlone: isAlone, labelShare: labelShare, size: nil)
+                    source: source, alt: alt, text: style, insets: insets, isAlone: isAlone, labelShare: labelShare, size: styles.htmlImage)
                 attributes[.attachment] = inlineImage(source: source, alt: alt, key)
                 attributes[.drawnLines] = nil
             }
@@ -460,6 +460,7 @@ extension Set<Run.Style> {
 
     fileprivate var imageText: String? { Run(range: 0..<0, styles: self).imageText }
     fileprivate var imageSource: String? { Run(range: 0..<0, styles: self).imageSource }
+    fileprivate var htmlImage: HTMLImage? { Run(range: 0..<0, styles: self).htmlImage }
 }
 
 extension String {

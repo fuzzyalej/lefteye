@@ -1,4 +1,5 @@
 import AppKit
+import LefteyeCore
 
 final class InlineImage: NSTextAttachment {
     struct Key: Hashable {

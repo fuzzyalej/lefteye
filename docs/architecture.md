@@ -84,6 +84,17 @@ A block renders in one of two ways:
 
 Reference links work in every block, because the renderer gets the document's link definitions. All blocks render in one batch that swift-markdown parses at once, which is much faster than one parse per block.
 
+### Images in text
+
+In an inactive block, an image inside text shows as one U+FFFC object character. This holds for a markdown image, such as `![Logo](logo.png)`, and for an HTML `<img>` tag, such as `Text <img src="logo.png" width="40"> more`.
+
+- The character is one replaced piece in the position map, and its source is the whole image syntax. Selecting, copying, or deleting the character takes the whole `![…](…)` or `<img …>` source. Typing next to it never splits the syntax.
+- A markdown image gets the run style `image(source:alt:)`. An `<img>` tag gets `htmlImage(HTMLImage)`, which also keeps the `width` and `height` attributes. `HTMLImage(tag:)` reads the tag with the same parser as HTML blocks, `HTMLImages`.
+- A tag without `src`, and all other inline HTML such as `<b>` or `<kbd>`, still shows as source with the `symbol` style. `<br>` is still a line break.
+- In the active block, both kinds of image show their source.
+
+The page draws both kinds as an `InlineImage` attachment, with the same loading rules, the alt text for VoiceOver, and the alt text for find. The size of an `<img>` tag works as in an HTML block, in pixels or as a share of the column width. Next to text, an image is at most the theme's `inlineHeightShare` times the line height.
+
 ### The position map
 
 A `PositionMap` is a list of pieces. Each piece links a source range to a display range:

@@ -83,6 +83,8 @@ struct InlineRenderer: MarkupWalker {
         guard range.upperBound <= bytes.count, bytes[range].elementsEqual(html.rawHTML.utf8) else { return fail() }
         if !projection.isActive, isLineBreak(html.rawHTML) {
             replace(range, with: "\u{2028}")
+        } else if !projection.isActive, imageDepth == 0, let image = HTMLImage(tag: html.rawHTML) {
+            with(.htmlImage(image)) { $0.replace(range, with: "\u{FFFC}") }
         } else if imageDepth == 0 {
             with(.symbol) { $0.copyLines(range) }
         }

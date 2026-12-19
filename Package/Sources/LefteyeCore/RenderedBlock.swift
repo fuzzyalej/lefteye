@@ -2,6 +2,18 @@ public struct Run: Equatable, Sendable {
     public enum Style: Hashable, Sendable {
         case strong, emphasis, strike, code, symbol
         case link(String), image(source: String, alt: String)
+        case htmlImage(HTMLImage)
+
+        var isImage: Bool {
+            switch self {
+            case .image, .htmlImage: true
+            default: false
+            }
+        }
+
+        var isHTMLImage: Bool {
+            if case .htmlImage = self { true } else { false }
+        }
     }
 
     public let range: Range<Int>

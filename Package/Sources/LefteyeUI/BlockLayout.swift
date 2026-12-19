@@ -62,12 +62,29 @@ extension RenderedBlock {
 
 extension Run {
     var imageText: String? {
-        for case .image(_, let alt) in styles { return alt }
+        for style in styles {
+            switch style {
+            case .image(_, let alt): return alt
+            case .htmlImage(let image): return image.alt
+            default: continue
+            }
+        }
         return nil
     }
 
     var imageSource: String? {
-        for case .image(let source, _) in styles { return source }
+        for style in styles {
+            switch style {
+            case .image(let source, _): return source
+            case .htmlImage(let image): return image.source
+            default: continue
+            }
+        }
+        return nil
+    }
+
+    var htmlImage: HTMLImage? {
+        for case .htmlImage(let image) in styles { return image }
         return nil
     }
 }

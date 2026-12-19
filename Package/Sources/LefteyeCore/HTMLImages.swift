@@ -1,10 +1,10 @@
 import Foundation
 
-enum HTMLLength: Hashable, Sendable {
+public enum HTMLLength: Hashable, Sendable {
     case points(CGFloat)
     case share(CGFloat)
 
-    init?(_ text: String?) {
+    public init?(_ text: String?) {
         guard let text = text?.trimmingCharacters(in: .whitespaces).lowercased(), !text.isEmpty else { return nil }
         let isShare = text.hasSuffix("%")
         let number = text.prefix { $0.isNumber || $0 == "." }
@@ -13,7 +13,7 @@ enum HTMLLength: Hashable, Sendable {
         self = isShare ? .share(CGFloat(value) / 100) : .points(CGFloat(value))
     }
 
-    func resolved(in available: CGFloat) -> CGFloat {
+    public func resolved(in available: CGFloat) -> CGFloat {
         switch self {
         case .points(let points): points
         case .share(let share): available * share
@@ -21,13 +21,38 @@ enum HTMLLength: Hashable, Sendable {
     }
 }
 
-struct HTMLImage: Hashable, Sendable {
-    let source: String
-    let alt: String
-    let width: HTMLLength?
-    let height: HTMLLength?
+public struct HTMLImage: Hashable, Sendable {
+    public let source: String
+    public let alt: String
+    public let width: HTMLLength?
+    public let height: HTMLLength?
 
-    func size(natural: CGSize, available: CGFloat, limit: CGFloat) -> CGSize {
+    public init(source: String, alt: String, width: HTMLLength?, height: HTMLLength?) {
+        self.source = source
+        self.alt = alt
+        self.width = width
+        self.height = height
+    }
+
+    init?(_ attributes: [String: String]) {
+        guard let source = attributes["src"], !source.isEmpty else { return nil }
+        self.init(
+            source: source, alt: attributes["alt"] ?? "", width: HTMLLength(attributes["width"]), height: HTMLLength(attributes["height"]))
+    }
+
+    public init?(tag: String) {
+        var scanner = HTMLScanner(tag)
+        guard case .open("img", let attributes, _)? = scanner.next(), scanner.next() == nil else { return nil }
+        self.init(attributes)
+    }
+
+    static func altRange(inTag tag: String) -> Range<Int>? {
+        var scanner = HTMLScanner(tag)
+        guard case .open("img", _, _)? = scanner.next(), scanner.next() == nil else { return nil }
+        return scanner.altRange
+    }
+
+    public func size(natural: CGSize, available: CGFloat, limit: CGFloat) -> CGSize {
         let largest = max(1, available, natural.width, natural.height) * limit
         let clamped = { (length: CGFloat) in min(largest, length >= 1 ? length : 1) }
         let width = width.map { clamped($0.resolved(in: available)) }
@@ -41,11 +66,11 @@ struct HTMLImage: Hashable, Sendable {
     }
 }
 
-enum HTMLImages: Equatable {
+public enum HTMLImages: Equatable, Sendable {
     case single(HTMLImage)
     case lines([[HTMLImage]], isCentered: Bool)
 
-    init?(_ html: String) {
+    public init?(_ html: String) {
         var scanner = HTMLScanner(html)
         var lines: [[HTMLImage]] = [[]]
         var wrapper: String?
@@ -73,9 +98,7 @@ enum HTMLImages: Equatable {
                 guard linkDepth == 0 else { return nil }
                 lines.append([])
             case .open("img", let attributes, _):
-                guard let source = attributes["src"], !source.isEmpty else { return nil }
-                let image = HTMLImage(
-                    source: source, alt: attributes["alt"] ?? "", width: HTMLLength(attributes["width"]), height: HTMLLength(attributes["height"]))
+                guard let image = HTMLImage(attributes) else { return nil }
                 lines[lines.count - 1].append(image)
             default: return nil
             }
@@ -91,7 +114,7 @@ enum HTMLImages: Equatable {
         }
     }
 
-    var sources: [String] {
+    public var sources: [String] {
         switch self {
         case .single(let image): [image.source]
         case .lines(let lines, _): lines.flatMap { $0.map(\.source) }
@@ -110,6 +133,7 @@ private struct HTMLScanner {
 
     private let units: [UInt16]
     private var position = 0
+    private(set) var altRange: Range<Int>?
 
     init(_ text: String) {
         units = Array(text.utf16)
@@ -155,8 +179,10 @@ private struct HTMLScanner {
             }
             position += 1
             skipSpace()
-            guard let value = value() else { return fail() }
-            if attributes[key] == nil { attributes[key] = Self.decoded(value) }
+            guard let range = valueRange() else { return fail() }
+            guard attributes[key] == nil else { continue }
+            attributes[key] = Self.decoded(String(decoding: units[range], as: UTF16.self))
+            if key == "alt" { altRange = range }
         }
     }
 
@@ -193,17 +219,17 @@ private struct HTMLScanner {
         return String(decoding: units[start..<position], as: UTF16.self)
     }
 
-    private mutating func value() -> String? {
+    private mutating func valueRange() -> Range<Int>? {
         guard position < units.count else { return nil }
         let quote = units[position]
         if quote == 0x22 || quote == 0x27 {
             guard let end = units[(position + 1)...].firstIndex(of: quote) else { return nil }
             defer { position = end + 1 }
-            return String(decoding: units[(position + 1)..<end], as: UTF16.self)
+            return (position + 1)..<end
         }
         let start = position
         while position < units.count, !units[position].isSpace, units[position] != 0x3E { position += 1 }
-        return position > start ? String(decoding: units[start..<position], as: UTF16.self) : nil
+        return position > start ? start..<position : nil
     }
 
     private static func decoded(_ text: String) -> String {

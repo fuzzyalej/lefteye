@@ -458,7 +458,11 @@ private struct VisibleText: MarkupWalker {
     mutating func visitImage(_ image: Image) { current += "\u{FFFC}" }
 
     mutating func visitInlineHTML(_ html: InlineHTML) {
-        current += html.rawHTML.contains(/^<[bB][rR]\s*\/?>/) ? "\u{2028}" : html.rawHTML.replacing("\n", with: " ")
+        if html.rawHTML.contains(/^<[bB][rR]\s*\/?>/) {
+            current += "\u{2028}"
+        } else {
+            current += HTMLImage(tag: html.rawHTML) == nil ? html.rawHTML.replacing("\n", with: " ") : "\u{FFFC}"
+        }
     }
 
     private mutating func add(_ markup: any Markup) {

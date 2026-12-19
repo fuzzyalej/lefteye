@@ -42,13 +42,32 @@ import Testing
         for _ in 0..<4000 { samples.append(Self.random(Self.htmlPieces, &random)) }
         for _ in 0..<500 { samples.append(contentsOf: Self.cuts(Self.random(Self.htmlPieces, &random))) }
         for html in samples {
+            inlineImages(in: "a \(html) b")
             guard let images = HTMLImages(html) else { continue }
-            for image in Self.all(images) {
-                let size = CGSize(width: image.width?.resolved(in: 680) ?? 100, height: image.height?.resolved(in: 680) ?? 100)
-                for natural in [CGSize(width: 100, height: 100), CGSize(width: 1, height: 1e300), CGSize(width: 1e300, height: 1)] {
-                    #expect(ImageHeader(size: natural, format: .svg).longestSide(drawnAt: size, scale: 2) >= 1, "\(html)")
+            for image in Self.all(images) { expectSaneSizes(image, html) }
+        }
+    }
+
+    private func inlineImages(in source: String) {
+        let model = PageModel(source: source)
+        for block in model.blocks {
+            let length = block.source.utf16.count
+            for run in block.runs {
+                for case .htmlImage(let image) in run.styles {
+                    expectSaneSizes(image, source)
+                    #expect(run.range.count == 1, "\(source)")
+                    #expect(block.map.sourceRange(forDisplay: run.range).upperBound <= length, "\(source)")
                 }
             }
+        }
+    }
+
+    private func expectSaneSizes(_ image: HTMLImage, _ html: String) {
+        let size = CGSize(width: image.width?.resolved(in: 680) ?? 100, height: image.height?.resolved(in: 680) ?? 100)
+        for natural in [CGSize(width: 100, height: 100), CGSize(width: 1, height: 1e300), CGSize(width: 1e300, height: 1)] {
+            #expect(ImageHeader(size: natural, format: .svg).longestSide(drawnAt: size, scale: 2) >= 1, "\(html)")
+            let shown = image.size(natural: natural, available: 680, limit: 10)
+            #expect(shown.width.isFinite && shown.height.isFinite && shown.width >= 1 && shown.height >= 1, "\(html)")
         }
     }
 
