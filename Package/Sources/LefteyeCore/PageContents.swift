@@ -107,7 +107,8 @@ private struct ReusableBlocks {
 
 extension RenderedBlock {
     fileprivate func canServe(as other: Block, _ bytes: UnsafeBufferPointer<UInt8>, isActive: Bool) -> Bool {
-        guard self.isActive == isActive, source.utf8.count == bytes.count, block.kind == other.kind, block.containers == other.containers,
+        guard !isProvisional, self.isActive == isActive, source.utf8.count == bytes.count, block.kind == other.kind,
+            block.containers == other.containers,
             !block.dependsOnPrecedingLines, (block.range.lowerBound == 0) == (other.range.lowerBound == 0) || !source.hasByteOrderMark
         else { return false }
         return source.utf8.withContiguousStorageIfAvailable { $0.isIdentical(to: bytes) } ?? source.utf8.elementsEqual(bytes)

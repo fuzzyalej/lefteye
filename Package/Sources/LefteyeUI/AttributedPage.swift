@@ -20,6 +20,7 @@ public final class AttributedPage {
     private var starts: [Int] = []
     private var tableOffsets: [CGFloat?] = []
     private var recorded: Set<Int> = []
+    private var partial: [Int: Range<Int>] = [:]
     private(set) var isOutOfStep = false
     private(set) var hasUnstyledBlocks = false
     private var unstyledFrom = 0
@@ -339,6 +340,7 @@ extension AttributedPage {
     }
 
     private func catchUp() {
+        partial = [:]
         let blocks = model.blocks
         let length = storage.textStorage?.length ?? 0
         replaceText(in: 0..<length, with: blocks.map(\.text).joined(separator: "\n"))
@@ -400,11 +402,12 @@ extension AttributedPage {
 
     private func matchModel(_ indices: Set<Int>) {
         let blocks = model.blocks
-        for index in indices.sorted().reversed() where index < blocks.count && index < lengths.count {
+        for index in indices.sorted().reversed() where index < blocks.count && index < lengths.count && partial[index] == nil {
             contexts[index] = nil
             let range = starts[index]..<(starts[index] + lengths[index])
             let text = blocks[index].text
-            guard storage.textStorage?.mutableString.substring(with: NSRange(range)) != text else { continue }
+            guard let storage = storage.textStorage, storage.mutableString.compare(text, options: .literal, range: NSRange(range)) != .orderedSame
+            else { continue }
             replaceText(in: range, with: text)
             lengths[index] = text.utf16.count
         }
@@ -427,6 +430,8 @@ extension AttributedPage {
     }
 
     private func replace(_ change: PageChange, _ touched: inout TouchedBlocks) {
+        if splice(change, &touched) { return }
+        forgetPartial()
         let replaced = change.replaced
         let texts = change.blocks.map(\.text)
         if contexts[replaced].contains(where: { $0?.kind == .linkDefinitions }) || change.blocks.contains(where: { $0.block.kind == .linkDefinitions }) {
@@ -451,6 +456,34 @@ extension AttributedPage {
         tableOffsets.replaceSubrange(replaced, with: offsets)
         contexts.replaceSubrange(replaced, with: Array(repeating: nil, count: texts.count))
         touched.replace(replaced, count: texts.count)
+    }
+
+    private func splice(_ change: PageChange, _ touched: inout TouchedBlocks) -> Bool {
+        let index = change.replaced.lowerBound
+        guard let splice = change.splice, change.replaced.count == 1, change.blocks.count == 1, index < contexts.count, partial[index] == nil,
+            let context = contexts[index]
+        else { return false }
+        let block = change.blocks[0]
+        let count = block.text.utf16.count
+        let kept = count - splice.newEnd
+        let end = lengths[index] - kept
+        guard context.kind == block.block.kind, context.kind != .linkDefinitions, context.containers == block.block.containers,
+            context.isActive == block.isActive, splice.start <= splice.newEnd, splice.start <= end, kept >= 0
+        else { return false }
+        let units = block.text.utf16
+        let lower = units.index(block.text.startIndex, offsetBy: splice.start)
+        let upper = units.index(lower, offsetBy: splice.newEnd - splice.start)
+        replaceText(in: (starts[index] + splice.start)..<(starts[index] + end), with: String(block.text[lower..<upper]))
+        lengths[index] = count
+        updateStarts(replacing: index..<(index + 1), count: 1)
+        partial[index] = splice.start..<splice.newEnd
+        touched.replace(change.replaced, count: 1)
+        return true
+    }
+
+    private func forgetPartial() {
+        for index in partial.keys where index < contexts.count { contexts[index] = nil }
+        partial = [:]
     }
 
     private func updateStarts(replacing replaced: Range<Int>, count: Int) {
@@ -495,12 +528,19 @@ extension AttributedPage {
             following = nil
             let context = BlockContext(index, in: neighborhood, after: index > 0 ? contexts[index - 1] : nil)
             let old = contexts[index]
-            guard context != old else { continue }
+            let part = partial.removeValue(forKey: index)
+            guard context != old || part != nil else { continue }
             contexts[index] = context
             if old?.direction != context.direction, index + 1 < contexts.count, contexts[index + 1] != nil { following = index + 1 }
             let endsWithNewline = index + 1 < neighborhood.blocks.count
-            updateAttributes(at: starts[index], to: writer.write(neighborhood.blocks[index], in: context, endsWithNewline: endsWithNewline))
+            let block = neighborhood.blocks[index]
+            if context == old, let part, let written = writer.write(block, in: context, endsWithNewline: endsWithNewline, paragraphsAround: part) {
+                updateAttributes(at: starts[index] + written.location, to: written.text)
+            } else {
+                updateAttributes(at: starts[index], to: writer.write(block, in: context, endsWithNewline: endsWithNewline))
+            }
         }
+        forgetPartial()
     }
 
     private func eachImageHolder(_ body: (NSRange, [String], BlockAttachment?) -> Void) {
@@ -556,22 +596,27 @@ extension AttributedPage {
 
     private func updateAttributes(at start: Int, to text: NSAttributedString) {
         guard let storage = storage.textStorage, text.length > 0 else { return }
-        var edits: [(attributes: [NSAttributedString.Key: Any], range: NSRange)] = []
-        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, range, _ in
-            let wanted = attributes as NSDictionary
-            var location = start + range.location
-            let end = location + range.length
+        let wanted = text as CFAttributedString
+        let current = storage as CFAttributedString
+        var edits: [(attributes: CFDictionary, range: NSRange)] = []
+        var location = 0
+        while location < text.length {
+            var run = CFRange()
+            let attributes = CFAttributedStringGetAttributes(wanted, location, &run)
+            let end = run.location + run.length
             while location < end {
-                var run = NSRange()
-                let current = storage.attributes(at: location, effectiveRange: &run)
-                let next = min(end, run.location + run.length)
-                if !wanted.isEqual(to: current) { edits.append((attributes, NSRange(location: location, length: next - location))) }
+                var existing = CFRange()
+                let present = CFAttributedStringGetAttributes(current, start + location, &existing)
+                let next = min(end, existing.location + existing.length - start)
+                if let attributes, present.map({ !CFEqual(attributes, $0) }) ?? true {
+                    edits.append((attributes, NSRange(location: start + location, length: next - location)))
+                }
                 location = next
             }
         }
         guard !edits.isEmpty else { return }
         storage.beginEditing()
-        for edit in edits { storage.setAttributes(edit.attributes, range: edit.range) }
+        for edit in edits { storage.setAttributes(edit.attributes as? [NSAttributedString.Key: Any], range: edit.range) }
         storage.endEditing()
     }
 }

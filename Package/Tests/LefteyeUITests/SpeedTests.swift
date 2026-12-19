@@ -115,6 +115,7 @@ final class SpeedPage {
         autoreleasepool {
             view.select(source: offset..<offset)
             view.activateAtCaret()
+            view.select(source: offset..<offset)
             view.scrollRangeToVisible(view.selectedRange())
             window.displayIfNeeded()
         }
@@ -463,5 +464,73 @@ extension SpeedPage {
     func isNear(_ shown: Int?, _ top: Int?) -> Bool {
         guard let shown, let top else { return false }
         return abs(shown - top) <= 300
+    }
+}
+
+struct LargeBlock: Sendable, CustomTestStringConvertible {
+    enum Kind: Sendable {
+        case table, code, line
+    }
+
+    let kind: Kind
+
+    var testDescription: String {
+        switch kind {
+        case .table: "5,000-row table"
+        case .code: "20,000-line code block"
+        case .line: "500 KB line"
+        }
+    }
+
+    var block: String {
+        switch kind {
+        case .table:
+            "| Name | Value | Note |\n|---|---|---|\n" + (0..<5_000).map { "| Row \($0) | \($0 * 7) | Some **note** for row \($0) |\n" }.joined()
+        case .code:
+            "```swift\n" + (0..<20_000).map { "let value\($0) = compute(\($0), \"text\") + offset\n" }.joined() + "```\n"
+        case .line:
+            (0..<6_500).map { "Word \($0) has **bold** and `code` and a [link](https://example.com/\($0)) in it. " }.joined() + "\n"
+        }
+    }
+
+    var source: String { "# Large block\n\nA paragraph before the block.\n\n" + block + "\nA paragraph after the block.\n" }
+}
+
+extension SpeedTests {
+    @Test(arguments: [LargeBlock(kind: .table), LargeBlock(kind: .code), LargeBlock(kind: .line)]) func keystrokeInLargeBlock(block: LargeBlock) async {
+        _ = NSApplication.shared
+        let source = block.source
+        let start = DispatchTime.now().uptimeNanoseconds
+        await Speed.withPage(Data(source.utf8)) { page in
+            Speed.note("\(block.testDescription), data to first laid-out screen", [Double(DispatchTime.now().uptimeNanoseconds - start) / 1_000_000])
+            await page.finishLoading()
+            page.view.undoManagerForEdits = UndoManager()
+            page.view.editing.reparseDelay = .seconds(3_600)
+            let index = page.model.blocks.firstIndex { $0.block.range.count > 100_000 }!
+            let range = page.model.blocks[index].block.range
+            for (name, offset) in [("start", range.lowerBound + 40), ("middle", range.lowerBound + range.count / 2), ("end", range.upperBound - 20)] {
+                let click = Speed.time { page.place(at: offset) }
+                #expect(page.view.sourceSelection == offset..<offset)
+                Speed.note("\(block.testDescription), placing the caret at the \(name)", [click])
+                let times = (0..<Speed.runs).map(page.keystroke)
+                Speed.check("\(block.testDescription), keystroke at the \(name)", times, budget: 16)
+            }
+            let reparse = await Speed.time {
+                await page.view.reparseNow()
+                autoreleasepool { page.window.displayIfNeeded() }
+            }
+            Speed.note("\(block.testDescription), reparse after typing", [reparse])
+            page.place(at: range.lowerBound + range.count / 2)
+            let newLines = (0..<Speed.runs).map { _ in
+                autoreleasepool {
+                    Speed.time {
+                        page.view.insertNewline(nil)
+                        page.window.displayIfNeeded()
+                    }
+                }
+            }
+            Speed.note("\(block.testDescription), new line in the middle", newLines)
+            #expect(page.controller.page.storage.textStorage?.string == page.model.blocks.map(\.text).joined(separator: "\n"))
+        }
     }
 }

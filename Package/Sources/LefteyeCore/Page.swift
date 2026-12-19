@@ -49,6 +49,9 @@ struct Page: Sendable {
                 reusing: blocks[region.blocks], definitions: definitions)
             return EditResult(changes: update(region.blocks, with: updated, growth: step.growth, cursor: cursor), inverse: step.inverse)
         }
+        if edits.count == 1, let changes = splice(edits[0].replacement, step, cursor: cursor) {
+            return EditResult(changes: changes, inverse: step.inverse)
+        }
         guard step.edits.count == 1 || step.edits.count <= PageRegion.mostKeptEdits && step.oldRange.count <= PageRegion.maximumLength else {
             self.cursor = cursor
             return EditResult(changes: adopt(reparsed()), inverse: step.inverse)
@@ -57,6 +60,23 @@ struct Page: Sendable {
         let active = cursor.flatMap { cursor in kept.blocks.firstIndex { $0.range.lowerBound <= cursor && cursor <= $0.range.upperBound } }
         let updated = kept.blocks.enumerated().map { render($1, buffer[$1.range], isActive: $0 == active) }
         return EditResult(changes: update(kept.replaced, with: updated, growth: step.growth, cursor: cursor), inverse: step.inverse)
+    }
+
+    private mutating func splice(_ replacement: String, _ step: EditStep, cursor: Int?) -> [PageChange]? {
+        guard step.edits.count == 1, let index = activeIndex, let cursor else { return nil }
+        let edit = step.edits[0]
+        let shown = blocks[index]
+        let range = shown.block.range
+        guard range.count >= RenderedBlock.shortestSpliced, range.lowerBound <= edit.old.lowerBound, edit.old.upperBound <= range.upperBound,
+            replacement.utf16.count == edit.new.count, range.lowerBound <= cursor, cursor <= range.upperBound + step.growth,
+            let (rendered, splice) = shown.spliced(edit.old.shifted(by: -range.lowerBound), with: replacement, removed: step.inverse[0].replacement)
+        else { return nil }
+        blocks[index] = rendered
+        for position in (index + 1)..<blocks.count {
+            blocks[position].move(to: blocks[position].block.range.lowerBound + step.growth)
+        }
+        self.cursor = cursor
+        return [PageChange(replaced: index..<(index + 1), blocks: [rendered], splice: splice)]
     }
 
     mutating func append(_ part: LoadedPart) -> [PageChange] {
@@ -199,7 +219,9 @@ extension Page {
                 }
             }
             changes = runs.map { run in
-                PageChange(replaced: (range.lowerBound + run.lowerBound)..<(range.lowerBound + run.upperBound), blocks: Array(updated[run]))
+                let replaced = (range.lowerBound + run.lowerBound)..<(range.lowerBound + run.upperBound)
+                let splice = run.count == 1 ? updated[run.lowerBound].splice(from: blocks[replaced.lowerBound]) : nil
+                return PageChange(replaced: replaced, blocks: Array(updated[run]), splice: splice)
             }
         } else {
             changes = [PageChange(replaced: replaced, blocks: Array(updated[added]))]
@@ -209,6 +231,9 @@ extension Page {
             blocks[range.upperBound - position].move(to: updated[updated.count - position].block.range.lowerBound)
         }
         blocks.replaceSubrange(replaced, with: updated[added])
+        for (position, block) in updated.enumerated() where blocks[range.lowerBound + position].isProvisional {
+            blocks[range.lowerBound + position] = block
+        }
         return changes
     }
 }

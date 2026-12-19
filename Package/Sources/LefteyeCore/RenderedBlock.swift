@@ -32,6 +32,22 @@ public struct RenderedBlock: Equatable, Sendable {
     public let runs: [Run]
     public let map: PositionMap
     public let isActive: Bool
+    let breaks: [Int]
+    let isProvisional: Bool
+
+    init(
+        block: Block, source: String, text: String, runs: [Run], map: PositionMap, isActive: Bool, breaks: [Int] = [],
+        isProvisional: Bool = false
+    ) {
+        self.block = block
+        self.source = source
+        self.text = text
+        self.runs = runs
+        self.map = map
+        self.isActive = isActive
+        self.breaks = breaks
+        self.isProvisional = isProvisional
+    }
 
     mutating func move(to start: Int) {
         guard start != block.range.lowerBound else { return }
@@ -147,20 +163,24 @@ extension Projection {
     }
 
     func renderedActive(_ block: Block, source: String, newlines: [Range<Int>], flowing: [Range<Int>]) -> RenderedBlock {
-        let text = replacing(flowing, in: source)
+        let (text, breaks) = replacing(flowing, in: source)
         let map = PositionMap(identityFrom: source, to: text)
         let runs = addingSymbols(hiding: newlines, count: source.utf16.count)
-        return RenderedBlock(block: block, source: source, text: text, runs: runs, map: map, isActive: true)
+        return RenderedBlock(block: block, source: source, text: text, runs: runs, map: map, isActive: true, breaks: breaks)
     }
 
-    private func replacing(_ newlines: [Range<Int>], in source: String) -> String {
-        guard !newlines.isEmpty else { return source }
+    private func replacing(_ newlines: [Range<Int>], in source: String) -> (text: String, breaks: [Int]) {
+        let isLong = source.utf8.count >= LongLines.shortestText
+        guard !newlines.isEmpty || isLong else { return (source, []) }
         var units = Array(source.utf16)
         for newline in newlines {
             for offset in newline { units[offset] = 0x20 }
             if hardBreaks.contains(newline.lowerBound) { units[newline.upperBound - 1] = 0x2028 }
         }
-        return String(decoding: units, as: UTF16.self)
+        let breaks = LongLines.breaks(in: units)
+        guard !newlines.isEmpty || !breaks.isEmpty else { return (source, []) }
+        for position in breaks { units[position] = .newline }
+        return (String(decoding: units, as: UTF16.self), breaks)
     }
 
     private func addingSymbols(hiding newlines: [Range<Int>], count: Int) -> [Run] {

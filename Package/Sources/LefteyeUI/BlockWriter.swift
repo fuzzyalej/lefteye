@@ -60,6 +60,30 @@ final class BlockWriter {
         return marked
     }
 
+    func write(
+        _ block: RenderedBlock, in context: BlockContext, endsWithNewline: Bool, paragraphsAround range: Range<Int>
+    ) -> (text: NSAttributedString, location: Int)? {
+        guard !context.isObject, !keepsLinesWhole(block), block.isActive || !(context.kind.isCode || block.runs.isEmpty) else { return nil }
+        let layout = layout(for: context)
+        let text = block.text as NSString
+        let length = text.length
+        guard range.lowerBound >= 0, range.upperBound <= length else { return nil }
+        let before = text.range(of: "\n", options: [.literal, .backwards], range: NSRange(location: 0, length: range.lowerBound))
+        let lower = before.location == NSNotFound ? 0 : before.location + 1
+        let rest = NSRange(location: range.upperBound, length: length - range.upperBound)
+        let after = text.range(of: "\n", options: .literal, range: rest).location
+        let isEnd = after == NSNotFound
+        let upper = isEnd ? length : after + 1
+        let output = inlineText(
+            block, layout.text, isRightToLeft: layout.isRightToLeft, insets: layout.left + layout.right,
+            labelShare: theme.image.inlineLabelShare, endsWithNewline: isEnd && endsWithNewline, in: lower..<upper)
+        addParagraphs(to: output, block, layout, from: lower, total: length + (endsWithNewline ? 1 : 0))
+        if isEnd, context.precedesEmptyEnd, endsWithNewline, output.length > 0 {
+            output.addAttribute(.precedesEmptyEnd, value: true, range: NSRange(location: output.length - 1, length: 1))
+        }
+        return (output, lower)
+    }
+
     func emptyBlock(in context: BlockContext) -> EmptyBlock {
         let layout = layout(for: context)
         return EmptyBlock(decoration: layout.decoration(isFirst: true, isLast: true, hang: 0), lineHeight: layout.text.lineHeight)
@@ -79,11 +103,13 @@ final class BlockWriter {
     }
 
     func inlineText(
-        _ block: RenderedBlock, _ style: TextStyle, isRightToLeft: Bool, insets: CGFloat, labelShare: CGFloat, endsWithNewline: Bool = false
+        _ block: RenderedBlock, _ style: TextStyle, isRightToLeft: Bool, insets: CGFloat, labelShare: CGFloat, endsWithNewline: Bool = false,
+        in part: Range<Int>? = nil
     ) -> NSMutableAttributedString {
         let output = NSMutableAttributedString()
         let text = block.text as NSString
-        let isAlone = block.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.objectCharacter
+        let shown = part.map { $0.clamped(to: 0..<text.length) } ?? 0..<text.length
+        lazy var isAlone = block.text.trimmingCharacters(in: .whitespacesAndNewlines) == Self.objectCharacter
         func append(_ range: Range<Int>, _ styles: Set<Run.Style>) {
             guard !range.isEmpty else { return }
             var attributes = attributes(styles, style)
@@ -95,15 +121,18 @@ final class BlockWriter {
             }
             output.append(NSAttributedString(string: text.substring(with: NSRange(range)), attributes: attributes))
         }
-        var position = 0
-        for run in block.runs {
-            append(position..<run.range.lowerBound, [])
-            append(run.range, run.styles)
-            position = run.range.upperBound
+        var position = shown.lowerBound
+        let first = shown.lowerBound == 0 ? 0 : block.runs.partitioningIndex { $0.range.upperBound > shown.lowerBound }
+        for run in block.runs[first...] {
+            guard run.range.lowerBound < shown.upperBound else { break }
+            let range = run.range.clamped(to: shown)
+            append(position..<range.lowerBound, [])
+            append(range, run.styles)
+            position = range.upperBound
         }
-        append(position..<text.length, [])
+        append(position..<shown.upperBound, [])
         if endsWithNewline { output.append(NSAttributedString(string: "\n", attributes: attributes([], style))) }
-        if !block.block.kind.isCode { padInlineCode(in: output, isRightToLeft: isRightToLeft) }
+        if !block.block.kind.isCode { padInlineCode(in: output, isRightToLeft: isRightToLeft, whole: text, at: shown.lowerBound) }
         return output
     }
 
@@ -287,7 +316,7 @@ extension BlockWriter {
         if !keepsColor { text.color = .named(.inlineText) }
     }
 
-    private func padInlineCode(in output: NSMutableAttributedString, isRightToLeft: Bool) {
+    private func padInlineCode(in output: NSMutableAttributedString, isRightToLeft: Bool, whole: NSString, at start: Int) {
         guard theme.inlineCode.padX > 0 else { return }
         let text = output.string as NSString
         func pad(_ offset: Int) {
@@ -305,8 +334,8 @@ extension BlockWriter {
             let isCodeRightToLeft = text.substring(with: range).isRightToLeft ?? false
             pad(isCodeRightToLeft ? range.location : end - 1)
             guard isRightToLeft || isCodeRightToLeft else { return pad(range.location - 1) }
-            let before = String(text.substring(to: range.location).reversed())
-            let after = text.substring(from: end)
+            let before = String(whole.substring(to: start + range.location).reversed())
+            let after = start + end < whole.length ? whole.substring(from: start + end) : ""
             if isCodeRightToLeft {
                 let isLast = !isRightToLeft && after.isRightToLeft != true
                 pad(isLast ? range.location - 1 - before.prefixLength(isRightToLeft: true) : end)
@@ -319,20 +348,24 @@ extension BlockWriter {
 }
 
 extension BlockWriter {
-    private func addParagraphs(to output: NSMutableAttributedString, _ block: RenderedBlock, _ layout: BlockLayout) {
+    private func addParagraphs(
+        to output: NSMutableAttributedString, _ block: RenderedBlock, _ layout: BlockLayout, from offset: Int = 0, total: Int? = nil
+    ) {
         let text = output.string as NSString
         let length = text.length
+        let total = total ?? length
         var start = 0
         while start < length {
             let newline = text.range(of: "\n", options: .literal, range: NSRange(location: start, length: length - start))
             let end = newline.location == NSNotFound ? length : newline.location + 1
             let range = NSRange(location: start, length: end - start)
-            let isLast = end == length
-            let hang = block.isActive ? hangingWidth(output, range, block, isFirst: start == 0) : 0
+            let isFirst = offset + start == 0
+            let isLast = offset + end == total
+            let hang = block.isActive ? hangingWidth(output, range, block, isFirst: isFirst) : 0
             let room = max(0, margin + (layout.isRightToLeft ? layout.right : layout.left))
-            let decoration = layout.decoration(isFirst: start == 0, isLast: isLast, hang: min(hang, room))
+            let decoration = layout.decoration(isFirst: isFirst, isLast: isLast, hang: min(hang, room))
             let startsWithCode = !layout.isRightToLeft && output.attribute(.inlineCode, at: start, effectiveRange: nil) != nil
-            let indent = (start == 0 ? layout.firstLineIndent : 0) + (startsWithCode ? theme.inlineCode.padX : 0)
+            let indent = (isFirst ? layout.firstLineIndent : 0) + (startsWithCode ? theme.inlineCode.padX : 0)
             let style = paragraphStyle(
                 layout, hang: hang, firstLineIndent: indent, endInset: hasLongCode(output, range) ? 2 * theme.inlineCode.padX : 0,
                 growsWithImages: output.containsAttachments(in: range))

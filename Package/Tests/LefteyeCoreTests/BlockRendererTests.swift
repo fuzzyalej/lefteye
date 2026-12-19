@@ -381,7 +381,11 @@ private func symbols(of source: String) -> [String] {
     func textThatIsTooDeepHasNoStyles(active: Bool) {
         let text = String(repeating: "*a ", count: 100_000) + "\nb"
         let rendered = rendered("> " + text, active: active)
-        #expect(rendered.text == (active ? "> " + text.replacing("\n", with: " ") : text.replacing(" \n", with: " ")))
+        var shown = Array((active ? "> " + text.replacing("\n", with: " ") : text.replacing(" \n", with: " ")).utf16)
+        #expect(rendered.breaks.allSatisfy { shown[$0] == 0x20 })
+        #expect(rendered.breaks.isEmpty != active)
+        for position in rendered.breaks { shown[position] = 0x0A }
+        #expect(rendered.text == String(decoding: shown, as: UTF16.self))
         #expect(rendered.runs == (active ? [run(0..<2, .symbol)] : []))
         #expect(rendered.map.source(forDisplay: 5) == (active ? 5 : 7))
     }

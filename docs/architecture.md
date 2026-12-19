@@ -296,6 +296,38 @@ For these pages, the scroll bar uses TextKit's height estimate. Smaller pages ar
 
 A change of theme, text size, page width, or code wrapping restyles a large page in parts. The visible blocks are restyled first. A background task restyles the rest in parts of at most 400 blocks or 8 KB, and yields between parts. `PageTextView.keepingTopLine(_:)` keeps the line at the top of the window in place.
 
+### Large blocks
+
+A block of 64 KB or more, such as a 5,000-row table, a 20,000-line code block, or a 500 KB paragraph, is a large block. Rendering it again on every keystroke takes tens to hundreds of milliseconds, and TextKit 2 lays out a whole paragraph after each edit. So an edit inside the active large block takes a shorter path:
+
+1. `Page.apply` splices the rendered block instead of rendering it again. `RenderedBlock.spliced(_:with:removed:)` puts the new source into the displayed text, shifts the runs after the edit, and keeps the map one to one. It returns a `BlockSplice`: the display range that changed, before and after the edit. The `PageChange` carries it.
+1. `AttributedPage.apply` replaces only the text in that range. `BlockWriter.write(_:in:endsWithNewline:paragraphsAround:)` writes only the paragraphs around it, and only attributes that differ reach the storage.
+
+`spliced` takes an edit when the result can't change the block's lines:
+
+| Block | Edits it splices |
+|---|---|
+| Fenced code block or table, outside lists and quotes | Any edit between the first and last line, including new lines |
+| Anything else | An edit without line breaks, after the line's prefix and before any trailing spaces or backslash |
+
+Other edits take the usual path. If the block keeps its kind, `Page` still finds a `BlockSplice` by comparing the old and new render, so the page restyles only the paragraphs that changed.
+
+For code and tables, a splice gives the same block as a full render. In a paragraph or heading, an inline style can depend on text far from the edit, such as a backtick that opens code. So a spliced paragraph keeps its runs, typed text takes the style around it, and the block is marked provisional. The reparse never reuses a provisional block, so 50 ms after the last keystroke the paragraph is rendered again and the styles are exact. The map is exact all the time, because an active block shows its source.
+
+#### Long lines
+
+In an active large block, a line longer than 512 characters is shown as several TextKit paragraphs, so an edit lays out about 1 KB instead of the whole line. `LongLines` replaces some spaces in the displayed text with line breaks. The source keeps the spaces, and the map stays one to one, because both characters are one UTF-16 unit long.
+
+A break goes at the first space at least 512 characters after the previous break where a hash of the 8 characters before it matches, or at the first space after 2,048 characters. Each break depends only on the text since the previous one, so an edit moves only the breaks near it. `spliced` computes breaks again from the last break before the edit, until a break matches an old one.
+
+The cost: while you edit a large block, its long lines end early every 512 to 2,048 characters. A line without spaces isn't broken.
+
+These cases are still slow:
+
+- Clicking into a large block renders it whole: about 30 ms for a 5,000-row table, 70 ms for a 20,000-line code block, and 500 ms for a 500 KB paragraph.
+- Return in a large paragraph splits it, which renders it again: about 85 ms for 500 KB.
+- An inactive long paragraph is rendered whole and laid out as one TextKit paragraph. A page with a 500 KB paragraph on its first screen takes about 1.5 s to show.
+
 ### Closing a page
 
 When a window closes, `PageViewController.close()` stops loading, restyling, and the pending reparse. It removes the layout manager from the content storage, because `NSTextParagraph` keeps a strong reference to the content storage and would keep the whole page in memory. It also closes the `ImageStore`, which cancels downloads and removes the download folder.
@@ -307,7 +339,7 @@ Say block 3 is active and you type `x`.
 1. `NSTextView` asks `PageTextView.shouldChangeText(in:replacementString:)`.
 1. The edit is inside the active block and maps straight to the source, so the text view inserts `x` itself. This keeps input methods, such as Japanese input, working.
 1. `AttributedPage.recordEdit(inStorage:replacementLength:)` notes the change in the storage.
-1. `PageModel.apply` gets the matching `SourceEdit`. It re-parses the region, renders block 3 again, and returns the page changes and the inverse edit.
+1. `PageModel.apply` gets the matching `SourceEdit`. It re-parses the region, renders block 3 again, and returns the page changes and the inverse edit. In a [large block](#large-blocks), it splices the rendered block instead.
 1. `AttributedPage.apply(_:around:)` updates the characters and attributes that differ, such as a new `symbol` run when you finish typing `**`.
 1. The inverse edit goes to the document's undo manager. Typing without a pause is one undo step.
 1. 50 ms after the last keystroke, `PageModel.reparse` checks the whole file. It never runs while an input method is composing text.

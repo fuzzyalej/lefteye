@@ -13,10 +13,12 @@ public struct SourceEdit: Equatable, Sendable {
 public struct PageChange: Equatable, Sendable {
     public let replaced: Range<Int>
     public let blocks: [RenderedBlock]
+    public let splice: BlockSplice?
 
-    public init(replaced: Range<Int>, blocks: [RenderedBlock]) {
+    public init(replaced: Range<Int>, blocks: [RenderedBlock], splice: BlockSplice? = nil) {
         self.replaced = replaced
         self.blocks = blocks
+        self.splice = splice
     }
 }
 

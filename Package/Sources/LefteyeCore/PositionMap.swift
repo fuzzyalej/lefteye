@@ -47,6 +47,24 @@ public struct PositionMap: Equatable, Sendable {
         self.init(pieces: pieces, elements: [], source: source, text: text, end: range.upperBound)
     }
 
+    private init(identityOf count: Int) {
+        let range = 0..<count
+        pieces = range.isEmpty ? [] : [Piece(source: range, display: range, isCopy: true)]
+        elements = []
+        end = count
+        sourceClusters = GraphemeClusters()
+        displayClusters = GraphemeClusters()
+        sourceCount = count
+        displayCount = count
+    }
+
+    func identity(splicing inserted: String, source: String, text: String, count: Int) -> PositionMap {
+        guard sourceClusters.isNarrow, displayClusters.isNarrow, !GraphemeClusters.canHoldWideClusters(inserted) else {
+            return PositionMap(identityFrom: source, to: text)
+        }
+        return PositionMap(identityOf: count)
+    }
+
     public func display(forSource offset: Int) -> Int {
         let offset = sourceClusters.start(of: clamp(offset, to: sourceCount))
         guard let piece = lastPiece(where: { $0.source.lowerBound <= offset }) else { return 0 }
@@ -152,6 +170,12 @@ private struct GraphemeClusters: Equatable, Sendable {
 
     private let wide: [Range<Int>]
 
+    init() {
+        wide = []
+    }
+
+    var isNarrow: Bool { wide.isEmpty }
+
     init(_ text: String) {
         guard Self.canHoldWideClusters(text) else {
             wide = []
@@ -181,7 +205,7 @@ private struct GraphemeClusters: Equatable, Sendable {
         return wide[position - 1]
     }
 
-    private static func canHoldWideClusters(_ text: String) -> Bool {
+    static func canHoldWideClusters(_ text: String) -> Bool {
         text.utf8.contains { $0 >= firstLeadByteThatCanJoin || $0 == .carriageReturn }
     }
 }

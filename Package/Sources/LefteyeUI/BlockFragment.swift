@@ -58,18 +58,18 @@ final class BlockFragment: NSTextLayoutFragment {
         return last.typographicBounds.maxY + bottomMargin
     }
 
-    var hasBackground: Bool {
+    private(set) lazy var hasBackground: Bool = {
         guard let decoration else { return false }
         if !decoration.background.isEmpty || object != nil || hasInlineImages { return true }
         guard let text = paragraph else { return false }
         var found = false
-        text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, _, stop in
-            guard attributes[.inlineCode] != nil else { return }
+        text.enumerateAttribute(.inlineCode, in: NSRange(location: 0, length: text.length)) { value, _, stop in
+            guard value != nil else { return }
             found = true
             stop.pointee = true
         }
         return found
-    }
+    }()
 
     func drawBackground(at point: CGPoint, in context: CGContext) {
         guard let decoration, let canvas = canvas(at: point, in: context) else { return }
