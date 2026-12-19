@@ -83,6 +83,12 @@ public struct PositionMap: Equatable, Sendable {
         return sourceClusters.start(of: start)..<sourceClusters.end(of: end)
     }
 
+    var content: Range<Int> {
+        guard let first = pieces.first, let last = pieces.last else { return end..<end }
+        let start = elements.reduce(first.source.lowerBound) { min($0, $1.source.lowerBound) }
+        return start..<elements.reduce(last.source.upperBound) { max($0, $1.source.upperBound) }
+    }
+
     public func sourceRanges(forDisplay range: Range<Int>) -> [Range<Int>] {
         guard let display = selection(range) else { return [] }
         let enclosing = sourceRange(forDisplay: range)

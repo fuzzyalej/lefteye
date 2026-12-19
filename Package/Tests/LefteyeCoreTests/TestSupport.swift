@@ -154,3 +154,99 @@ func replacing(_ ranges: [Range<Int>], with text: String, at offset: Int, in sou
     units.insert(contentsOf: text.utf16, at: offset - removedBefore)
     return String(decoding: units, as: UTF16.self)
 }
+
+func replay(_ changes: [PageChange], on blocks: [RenderedBlock]) -> [RenderedBlock] {
+    changes.reduce(into: blocks) { $0.replaceSubrange($1.replaced, with: $1.blocks) }
+}
+
+func applying(_ edits: [SourceEdit], to units: [UInt16]) -> [UInt16] {
+    var units = units
+    for edit in edits.reversed() { units.replaceSubrange(edit.range, with: Array(edit.replacement.utf16)) }
+    return units
+}
+
+func difference(_ first: [RenderedBlock], _ second: [RenderedBlock], ignoringPositions: Bool) -> String? {
+    if first.count != second.count { return "\(first.count) blocks instead of \(second.count)" }
+    for (position, (first, second)) in zip(first, second).enumerated() {
+        let isSame =
+            first.block.kind == second.block.kind && first.block.containers == second.block.containers
+            && Array(first.source.utf16) == Array(second.source.utf16) && Array(first.text.utf16) == Array(second.text.utf16)
+            && first.runs == second.runs && first.map == second.map && first.isActive == second.isActive
+        if !isSame {
+            return "block \(position) is \(first.block) \(first.text.debugDescription), not \(second.block) \(second.text.debugDescription)"
+        }
+        if !ignoringPositions, first.block.range != second.block.range {
+            return "block \(position) is at \(first.block.range), not \(second.block.range)"
+        }
+    }
+    return nil
+}
+
+@MainActor func fresh(_ model: PageModel) -> PageModel {
+    let fresh = PageModel(source: model.source)
+    _ = fresh.activate(at: model.cursor)
+    return fresh
+}
+
+@MainActor func problem(comparing model: PageModel, to other: PageModel) -> String? {
+    if model.activeIndex != other.activeIndex { return "block \(model.activeIndex ?? -1) is active, not \(other.activeIndex ?? -1)" }
+    if model.cursor != other.cursor { return "the cursor differs" }
+    return difference(model.blocks, other.blocks, ignoringPositions: false)
+}
+
+@MainActor func problem(replaying changes: [PageChange], on old: [RenderedBlock], gives model: PageModel) -> String? {
+    difference(replay(changes, on: old), model.blocks, ignoringPositions: true)
+}
+
+@MainActor func stateProblem(_ model: PageModel) -> String? {
+    let units = Array(model.source.utf16)
+    var end = -1
+    for (position, rendered) in model.blocks.enumerated() {
+        let range = rendered.block.range
+        if range.lowerBound <= end || range.upperBound > units.count { return "block \(position) at \(range) overlaps or is out of bounds" }
+        if Array(units[range]) != Array(rendered.source.utf16) { return "block \(position) has another source" }
+        if rendered.isActive != (position == model.activeIndex) { return "block \(position) has the wrong state" }
+        if range.isEmpty, position != model.activeIndex { return "block \(position) is empty" }
+        end = range.upperBound
+    }
+    guard let cursor = model.cursor else { return model.activeIndex == nil ? nil : "a block is active without a cursor" }
+    guard let active = model.activeIndex else { return "no block is active" }
+    let range = model.blocks[active].block.range
+    return (range.lowerBound...range.upperBound).contains(cursor) ? nil : "the cursor \(cursor) isn't in \(range)"
+}
+
+@MainActor func uncoveredText(in model: PageModel) -> String {
+    var units = Array(model.source.utf16)
+    for rendered in model.blocks.reversed() { units.removeSubrange(rendered.block.range) }
+    return String(decoding: units, as: UTF16.self).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+func randomEdits(in source: String, near cursor: Int? = nil, using random: inout SeededGenerator) -> (edits: [SourceEdit], cursor: Int?) {
+    let boundaries = boundaries(of: source).sorted()
+    let texts = [
+        "x", "x", "é", "😀", " ", "#", "# ", "- ", "> ", "1. ", "`", "```\n", "*", "**", "[a]", "[ref]: u\n", "---", "\n---\n", "|", "<div>", "    ", "\t",
+        "\n", "\n", "\n\n", "\n\n", "a\n\nb\n\n- c\n- d", "\n\n# t\n\n> q\n> r\n\n", "```\ncode\n```\n", "\n  more\n  lines",
+    ]
+    func position() -> Int {
+        guard let cursor, Int.random(in: 0..<3, using: &random) > 0 else { return Int.random(in: 0..<boundaries.count, using: &random) }
+        return (boundaries.firstIndex { $0 >= cursor } ?? boundaries.count - 1)
+    }
+    func edit(at start: Int) -> SourceEdit {
+        let end = min(boundaries.count - 1, start + [1, 1, 3, 12, 90].randomElement(using: &random)!)
+        switch Int.random(in: 0..<5, using: &random) {
+        case 0: return SourceEdit(range: boundaries[start]..<boundaries[end], replacement: "")
+        case 1: return SourceEdit(range: boundaries[start]..<boundaries[end], replacement: texts.randomElement(using: &random)!)
+        default: return SourceEdit(range: boundaries[start]..<boundaries[start], replacement: texts.randomElement(using: &random)!)
+        }
+    }
+    let count = Int.random(in: 0..<4, using: &random) == 0 ? Int.random(in: 2...5, using: &random) : 1
+    var edits: [SourceEdit] = []
+    for start in (0..<count).map({ _ in position() }).sorted() {
+        let edit = edit(at: start)
+        if let last = edits.last, edit.range.lowerBound < last.range.upperBound { continue }
+        edits.append(edit)
+    }
+    guard let last = edits.last, Int.random(in: 0..<8, using: &random) > 0 else { return (edits, nil) }
+    let shift = edits.dropLast().reduce(0) { $0 + $1.replacement.utf16.count - $1.range.count }
+    return (edits, last.range.lowerBound + shift + last.replacement.utf16.count)
+}

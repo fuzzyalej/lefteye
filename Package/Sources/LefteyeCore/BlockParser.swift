@@ -1,18 +1,20 @@
 import Markdown
 
 public enum BlockParser {
-    public static func parse(_ source: String) -> [Block] {
+    public static func parse(_ source: String, definitions: LinkDefinitions? = nil) -> [Block] {
         let builder = BlockBuilder(source)
         let result = withFlattenedDocument(parsing: builder.body) { document, isFlattened in
             var builder = builder
             return builder.build(from: document, isFlattened: isFlattened)
         }
-        return addingUnresolvedImages(result.possibleImages, to: result.blocks, in: source)
+        guard !result.possibleImages.isEmpty else { return result.blocks }
+        let definitions = definitions ?? LinkDefinitions(blocks: result.blocks, in: source)
+        return addingUnresolvedImages(result.possibleImages, to: result.blocks, in: source, definitions: definitions)
     }
 
-    private static func addingUnresolvedImages(_ positions: [Int], to blocks: [Block], in source: String) -> [Block] {
-        guard !positions.isEmpty else { return blocks }
-        let definitions = LinkDefinitions(blocks: blocks, in: source)
+    private static func addingUnresolvedImages(
+        _ positions: [Int], to blocks: [Block], in source: String, definitions: LinkDefinitions
+    ) -> [Block] {
         let jobs = positions.map { position in
             InlineBatch.Job(content: BlockLines(blocks[position], in: source).inlineContent(), isActive: false)
         }
@@ -137,7 +139,7 @@ private struct BlockBuilder {
         let first = markerLine ?? lines.lowerBound
         markerLine = nil
         let range = index.range(ofLine: first).lowerBound..<index.range(ofLine: lines.upperBound).upperBound
-        blocks.append(Block(kind: kind, containers: path.map(\.container), range: range))
+        if !range.isEmpty { blocks.append(Block(kind: kind, containers: path.map(\.container), range: range)) }
         for position in path.indices {
             path[position].isFirst = false
         }

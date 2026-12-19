@@ -14,12 +14,17 @@ public struct Run: Equatable, Sendable {
 }
 
 public struct RenderedBlock: Equatable, Sendable {
-    public let block: Block
+    public private(set) var block: Block
     public let source: String
     public let text: String
     public let runs: [Run]
     public let map: PositionMap
     public let isActive: Bool
+
+    mutating func move(to start: Int) {
+        guard start != block.range.lowerBound else { return }
+        block = Block(kind: block.kind, containers: block.containers, range: start..<(start + block.range.count))
+    }
 }
 
 struct Projection: Sendable {

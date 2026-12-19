@@ -9,7 +9,7 @@ public enum BlockRenderer {
         render(blocks, in: source, definitions: LinkDefinitions(blocks: blocks, in: source), active: active)
     }
 
-    private static func render(
+    static func render(
         _ blocks: [Block], in source: String, definitions: LinkDefinitions, active: Int?
     ) -> [RenderedBlock] {
         let drafts = blocks.enumerated().map { BlockDraft(BlockLines($1, in: source), isActive: $0 == active) }
