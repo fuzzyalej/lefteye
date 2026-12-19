@@ -31,6 +31,7 @@ final class InlineImage: NSTextAttachment {
     let key: Key
     private let look: Look
     private weak let store: ImageStore?
+    var paperHeight = CGFloat.greatestFiniteMagnitude
 
     private var imageState: ImageState { store?.state(of: source) ?? .missing }
 
@@ -63,7 +64,7 @@ final class InlineImage: NSTextAttachment {
             return CGSize(width: min(label, width * key.labelShare).rounded(.up), height: labelHeight)
         }
         let natural = key.size?.size(natural: header.size, available: width, limit: look.htmlSizeLimit) ?? header.size
-        let tallest = key.isAlone ? .greatestFiniteMagnitude : lineHeight * look.tallestShareOfLine
+        let tallest = min(key.isAlone ? .greatestFiniteMagnitude : lineHeight * look.tallestShareOfLine, paperHeight)
         let scale = min(1, width / natural.width, tallest / natural.height)
         return CGSize(width: max(1, natural.width * scale), height: max(1, natural.height * scale))
     }

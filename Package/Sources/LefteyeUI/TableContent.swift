@@ -39,6 +39,7 @@ final class TableContent: BlockContent {
     let usesDefinitions: Bool
     private let source: TableSource
     private var cached: Layout?
+    private var shrinksToFit = false
 
     private var table: Theme.Table { look.table }
     private var columnCount: Int { rows[0].cells.count }
@@ -67,7 +68,18 @@ final class TableContent: BlockContent {
     }
 
     func height(forWidth width: CGFloat) -> CGFloat {
-        layout(forWidth: width).height
+        let layout = layout(forWidth: width)
+        let scale = paperScale(layout)
+        guard scale < 1 else { return layout.height }
+        return (2 * table.lineOuter + (layout.height - 2 * table.lineOuter) * scale).rounded(.up)
+    }
+
+    func prepareForPaper(pageHeight: CGFloat) {
+        shrinksToFit = true
+    }
+
+    func paperScale(_ layout: Layout) -> CGFloat {
+        shrinksToFit && layout.isWide ? (layout.width - 2 * table.lineOuter) / layout.contentWidth : 1
     }
 
     func layout(forWidth width: CGFloat) -> Layout {
@@ -132,12 +144,34 @@ extension TableContent {
             let lines = Panel.Lines(top: table.lineOuter, end: table.lineOuter, bottom: table.lineOuter, start: table.lineOuter)
             Panel(start: 0, top: 0, bottom: 0, radius: table.radius, lines: lines, lineColor: look.line).draw(on: canvas)
         }
-        if !layout.isWide { drawInnerBackground(on: inner(canvas, layout), layout) }
+        if !layout.isWide {
+            drawInnerBackground(on: inner(canvas, layout), layout)
+        } else if paperScale(layout) < 1 {
+            drawShrunk(on: canvas, layout) { drawInnerBackground(on: $0, layout) }
+        }
     }
 
     func draw(on canvas: Canvas) {
         let layout = layout(forWidth: canvas.width)
-        if !layout.isWide { drawInner(on: inner(canvas, layout), layout) }
+        if !layout.isWide {
+            drawInner(on: inner(canvas, layout), layout)
+        } else if paperScale(layout) < 1 {
+            drawShrunk(on: canvas, layout) { drawInner(on: $0, layout) }
+        }
+    }
+
+    private func drawShrunk(on canvas: Canvas, _ layout: Layout, _ body: (Canvas) -> Void) {
+        let outer = table.lineOuter
+        let scale = paperScale(layout)
+        let frame = CGRect(
+            x: canvas.origin.x + outer, y: canvas.origin.y + outer, width: canvas.width - 2 * outer, height: canvas.height - 2 * outer)
+        let context = canvas.context
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.clip(to: frame)
+        context.translateBy(x: frame.minX, y: frame.minY)
+        context.scaleBy(x: scale, y: scale)
+        body(Canvas(context: context, origin: .zero, columnWidth: layout.contentWidth, height: layout.height - 2 * outer))
     }
 
     private func inner(_ canvas: Canvas, _ layout: Layout) -> Canvas {

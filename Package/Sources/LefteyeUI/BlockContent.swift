@@ -9,6 +9,11 @@ protocol BlockContent: AnyObject {
     func sourceOffset(at point: CGPoint, width: CGFloat) -> Int
     func imageClick(at point: CGPoint, width: CGFloat) -> ImageClick?
     func forgetImageSizes()
+    func prepareForPaper(pageHeight: CGFloat)
+}
+
+extension BlockContent {
+    func prepareForPaper(pageHeight: CGFloat) {}
 }
 
 enum ImageClick: Equatable {

@@ -338,3 +338,17 @@ The page stays one `NSTextView`, which VoiceOver reads as a text area. `PageAcce
 - Custom rotors for headings, links, tables, and images.
 
 `NSTextView` answers the old `accessibilityAttributeValue:` entry points itself, so `PageTextView` overrides both the old and the new entry points for children and attributed strings. With VoiceOver on, the arrow keys move the caret in reading mode instead of scrolling.
+
+## Printing
+
+**File > Print** prints the rendered page, not the markdown. `MarkdownDocument.printOperation(withSettings:)` builds a `PagePrintView`: an off-screen view with its own `AttributedPage` and `NSTextLayoutManager`. The window's text view isn't printed, so the caret, the selection, find highlights, and the symbols of the active block never show.
+
+- **Whole document.** The print view reads `PageModel.wholeSource`, including the part of a large file that's still loading, and lays out all of it. [Large pages](#large-pages) rules don't apply.
+- **Look.** It uses the window's theme in its light appearance, at the smallest text size (75%). It doesn't fill the page color, so the paper stays white and the text is dark in every theme and in Dark Mode.
+- **Width.** The column is the printable width of the paper, less the theme's `narrowMargin` on each side. The scale in Page Setup changes that width.
+- **Page breaks.** A page ends at the last allowed place that fits: the top of a block, a line in a text block, a table row after the first data row, or a row of HTML images. A page never breaks right after a heading. In a paragraph of three or more lines, a page never leaves the first or the last line alone. If no allowed place fits, the page ends at the last line that fits, and only then at the page height.
+- **Blocks on paper.** Before layout, the print view calls `BlockContent.prepareForPaper(pageHeight:)` on every block object, and sets the page height on every inline image:
+  - A table too wide for the column is scaled down to fit, border included, because paper can't scroll sideways.
+  - An image taller than a page is scaled down to fit one page, caption included.
+  - A web image that isn't loaded prints only its alt text, in the caption style. Without alt text, it prints nothing.
+- **Images.** The print view shares the window's `ImageStore`, so downloaded web images print. While the view draws, `ImageStore.printing(atScale:_:)` decodes images at once, at 4 pixels per point, instead of in the background.

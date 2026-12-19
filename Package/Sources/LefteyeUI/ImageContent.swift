@@ -20,6 +20,7 @@ final class ImageContent: BlockContent {
     private let sourceRange: Range<Int>
     private let altStart: Int?
     private weak let store: ImageStore?
+    private var paperHeight: CGFloat?
 
     private var imageState: ImageState { store?.state(of: source) ?? .missing }
 
@@ -40,6 +41,15 @@ final class ImageContent: BlockContent {
         self.store = store
     }
 
+    private var printsAltOnly: Bool {
+        guard paperHeight != nil, case .remote = imageState else { return false }
+        return true
+    }
+
+    func prepareForPaper(pageHeight: CGFloat) {
+        paperHeight = pageHeight
+    }
+
     var message: [TypesetText]? {
         switch imageState {
         case .ready: nil
@@ -52,14 +62,22 @@ final class ImageContent: BlockContent {
         guard case .ready(let header) = imageState else { return nil }
         let available = max(1, min(width, look.image.maxWidth ?? width) - 2 * look.image.lineWidth)
         let natural = self.size?.size(natural: header.size, available: available, limit: look.image.htmlSizeLimit) ?? header.size
-        let scale = min(1, available / natural.width)
-        let size = CGSize(width: natural.width * scale, height: max(1, (natural.height * scale).roundedToHalf()))
+        let scale = min(1, available / natural.width, pictureRoom(forWidth: width) / natural.height)
+        let rounding: FloatingPointRoundingRule = paperHeight == nil ? .toNearestOrAwayFromZero : .down
+        let size = CGSize(width: natural.width * scale, height: max(1, (natural.height * scale).roundedToHalf(rounding)))
         let free = width - size.width - 2 * look.image.lineWidth
         let x = look.image.altAlign == .center ? (free / 2).rounded() : look.isMirrored ? free : 0
         return CGRect(x: x + look.image.lineWidth, y: look.image.lineWidth, width: size.width, height: size.height)
     }
 
+    private func pictureRoom(forWidth width: CGFloat) -> CGFloat {
+        guard let paperHeight else { return .greatestFiniteMagnitude }
+        let below = caption.isEmpty ? 0 : look.image.altGap + caption.height(forWidth: width)
+        return max(1, (paperHeight.rounded(.down) - 2 * look.image.lineWidth - below).rounded(.down))
+    }
+
     func height(forWidth width: CGFloat) -> CGFloat {
+        if printsAltOnly { return caption.isEmpty ? 0 : caption.height(forWidth: width).rounded(.up) }
         guard let picture = pictureFrame(forWidth: width) else {
             return (message ?? []).reduce(2 * look.padY) { $0 + $1.height(forWidth: messageWidth(width)) }
         }
@@ -68,10 +86,15 @@ final class ImageContent: BlockContent {
     }
 
     func drawBackground(on canvas: Canvas) {
+        guard !printsAltOnly else { return }
         if pictureFrame(forWidth: canvas.width) == nil { look.panel.draw(on: canvas) }
     }
 
     func draw(on canvas: Canvas) {
+        guard !printsAltOnly else {
+            if !caption.isEmpty { canvas.draw(caption, at: .zero, in: captionFrame(canvas.width)) }
+            return
+        }
         guard let picture = pictureFrame(forWidth: canvas.width) else {
             var top = look.padY
             let width = messageWidth(canvas.width)

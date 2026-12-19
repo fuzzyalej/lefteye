@@ -292,7 +292,7 @@ struct PageMargins: Equatable {
     }
 }
 
-private final class FragmentProvider: NSObject, NSTextLayoutManagerDelegate {
+final class FragmentProvider: NSObject, NSTextLayoutManagerDelegate {
     func textLayoutManager(
         _ textLayoutManager: NSTextLayoutManager, textLayoutFragmentFor location: any NSTextLocation, in textElement: NSTextElement
     ) -> NSTextLayoutFragment {

@@ -17,10 +17,12 @@ import Testing
         #expect(try document.data(ofType: MarkdownDocument.markdownType) == Data("# Notes".utf8))
     }
 
-    @Test func printingIsUnavailable() throws {
+    @Test func printingAndPageSetupAreAvailable() throws {
         let document = MarkdownDocument()
-        let item = NSMenuItem(title: "Print…", action: #selector(NSDocument.printDocument(_:)), keyEquivalent: "p")
-        #expect(!document.validateUserInterfaceItem(item))
+        let print = NSMenuItem(title: "Print…", action: #selector(NSDocument.printDocument(_:)), keyEquivalent: "p")
+        let pageSetup = NSMenuItem(title: "Page Setup…", action: #selector(NSDocument.runPageLayout(_:)), keyEquivalent: "P")
+        #expect(document.validateUserInterfaceItem(print))
+        #expect(document.validateUserInterfaceItem(pageSetup))
     }
 
     @Test func helpOpensTheReadme() {

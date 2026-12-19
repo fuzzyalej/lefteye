@@ -52,10 +52,6 @@ public final class MarkdownDocument: NSDocument {
         source = source.convertedToUTF8()
     }
 
-    public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
-        item.action == #selector(NSDocument.printDocument(_:)) ? false : super.validateUserInterfaceItem(item)
-    }
-
     public override func makeWindowControllers() {
         let page = PageViewController(model: model, theme: .plain, baseURL: fileURL?.deletingLastPathComponent())
         page.textView.undoManagerForEdits = undoManager

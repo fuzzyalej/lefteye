@@ -11,7 +11,7 @@ final class HTMLLinesContent: BlockContent {
     private let lineHeight: CGFloat
     private let isCentered: Bool
     private let isMirrored: Bool
-    private var cached: (width: CGFloat, placed: [Placed], height: CGFloat)?
+    private var cached: (width: CGFloat, placed: [Placed], rowTops: [CGFloat], height: CGFloat)?
 
     init(_ lines: [[InlineImage]], gap: CGFloat, lineHeight: CGFloat, isCentered: Bool, isMirrored: Bool) {
         self.lines = lines
@@ -24,6 +24,13 @@ final class HTMLLinesContent: BlockContent {
     var imageSources: [String] { lines.flatMap { $0.map(\.source) } }
 
     func forgetImageSizes() { cached = nil }
+
+    func prepareForPaper(pageHeight: CGFloat) {
+        for image in lines.joined() { image.paperHeight = pageHeight }
+        cached = nil
+    }
+
+    func rowTops(forWidth width: CGFloat) -> [CGFloat] { layout(width).rowTops }
 
     func height(forWidth width: CGFloat) -> CGFloat { layout(width).height }
 
@@ -50,9 +57,10 @@ final class HTMLLinesContent: BlockContent {
         layout(width).placed.contains { $0.frame.contains(point) && $0.image.isClickable } ? .all : nil
     }
 
-    private func layout(_ width: CGFloat) -> (width: CGFloat, placed: [Placed], height: CGFloat) {
+    private func layout(_ width: CGFloat) -> (width: CGFloat, placed: [Placed], rowTops: [CGFloat], height: CGFloat) {
         if let cached, cached.width == width { return cached }
         var placed: [Placed] = []
+        var rowTops: [CGFloat] = []
         var top: CGFloat = 0
         for line in lines {
             var rows: [[(InlineImage, CGSize)]] = [[]]
@@ -67,6 +75,7 @@ final class HTMLLinesContent: BlockContent {
                 rows[rows.count - 1].append((image, size))
             }
             for row in rows {
+                rowTops.append(top)
                 let rowWidth = row.reduce(0) { $0 + $1.1.width } + gap * CGFloat(max(0, row.count - 1))
                 let rowHeight = max(lineHeight, row.map(\.1.height).max() ?? 0)
                 let free = width - rowWidth
@@ -79,7 +88,7 @@ final class HTMLLinesContent: BlockContent {
                 top += rowHeight
             }
         }
-        let result = (width, placed, top.rounded(.up))
+        let result = (width, placed, rowTops, top.rounded(.up))
         cached = result
         return result
     }

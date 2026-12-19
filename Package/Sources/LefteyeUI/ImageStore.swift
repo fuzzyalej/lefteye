@@ -80,6 +80,7 @@ final class ImageStore: Sendable {
         var onChange: (@MainActor @Sendable (ImageChange) -> Void)?
         var downloadTasks: [Int: Task<Void, Never>] = [:]
         var isClosed = false
+        var printScale: CGFloat?
     }
 
     static let mostPictureBytes = 256 * 1024 * 1024
@@ -140,6 +141,12 @@ final class ImageStore: Sendable {
     }
 
     var isBusy: Bool { contents.withLock { $0.pendingCount > 0 } }
+
+    func printing<Result>(atScale scale: CGFloat, _ body: () -> Result) -> Result {
+        contents.withLock { $0.printScale = scale }
+        defer { contents.withLock { $0.printScale = nil } }
+        return body()
+    }
 
     var pictureCount: Int { contents.withLock { $0.pictures.count } }
 
@@ -284,7 +291,10 @@ extension ImageStore {
             return (nearest.flatMap { contents.pictures[$0] }, (key, shrink), opensPass)
         }
         if opensPass { DispatchQueue.main.async { [self] in contents.withLock { $0.isDrawing = false } } }
-        if let (key, shrink) = decoding { decode(key, shrink, entry.origin) }
+        if let (key, shrink) = decoding {
+            decode(key, shrink, entry.origin)
+            if let decoded = contents.withLock({ $0.printScale == nil ? nil : $0.pictures[key] }) { return (decoded.image, decoded.hasTransparency) }
+        }
         return found.map { ($0.image, $0.hasTransparency) }
     }
 
@@ -302,7 +312,7 @@ extension ImageStore {
     }
 
     private func decode(_ key: PictureKey, _ shrink: Int, _ origin: Origin) {
-        Self.decoders.addOperation { [self] in
+        let work: @Sendable () -> Void = { [self] in
             let image = file(for: key.source, origin)?.picture(longestSide: key.longestSide)
             contents.withLock { contents in
                 contents.decoding.remove(key)
@@ -322,6 +332,7 @@ extension ImageStore {
             }
             finish(ImageChange(source: key.source, changesSize: image == nil))
         }
+        if contents.withLock({ $0.printScale != nil }) { work() } else { Self.decoders.addOperation(work) }
     }
 
     private func makeRoom(_ contents: inout Contents, keeping key: PictureKey?) {
@@ -367,7 +378,8 @@ extension ImageStore {
         context.saveGState()
         defer { context.restoreGState() }
         let pixels = abs(context.convertToDeviceSpace(CGSize(width: 1, height: 1)).height)
-        guard let (image, hasTransparency) = picture(for: source, size: frame.size, scale: max(1, pixels)) else {
+        let least = contents.withLock { $0.printScale } ?? 1
+        guard let (image, hasTransparency) = picture(for: source, size: frame.size, scale: max(least, pixels)) else {
             placeholder.setFill()
             context.addPath(CGPath(roundedRect: frame, cornerWidth: corner, cornerHeight: corner, transform: nil))
             context.fillPath()
