@@ -1,0 +1,39 @@
+name: Lefteye
+options:
+  bundleIdPrefix: com.lefteye
+  deploymentTarget:
+    macOS: "15.0"
+  createIntermediateGroups: true
+packages:
+  Lefteye:
+    path: Package
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Lefteye:
+    type: application
+    platform: macOS
+    sources:
+      - App
+    dependencies:
+      - package: Lefteye
+        product: LefteyeUI
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.lefteye.Lefteye
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: false
+        GENERATE_INFOPLIST_FILE: false
+        INFOPLIST_FILE: App/Info.plist
+schemes:
+  Lefteye:
+    build:
+      targets:
+        Lefteye: all
+    run:
+      config: Debug

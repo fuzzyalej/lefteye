@@ -1,0 +1,102 @@
+import AppKit
+import LefteyeUI
+
+@MainActor
+enum MainMenu {
+    private static let recentDocuments = RecentDocumentsMenu()
+
+    static func make() -> NSMenu {
+        let menu = NSMenu()
+        for submenu in [appMenu(), fileMenu(), editMenu(), viewMenu(), windowMenu()] {
+            let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
+            item.submenu = submenu
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private static func appMenu() -> NSMenu {
+        let menu = NSMenu(title: "Lefteye")
+        menu.addItem(withTitle: "About Lefteye", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        let services = NSMenu(title: "Services")
+        menu.addItem(withTitle: services.title, action: nil, keyEquivalent: "").submenu = services
+        NSApplication.shared.servicesMenu = services
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Hide Lefteye", action: #selector(NSApplication.hide), keyEquivalent: "h")
+        let hideOthers = menu.addItem(
+            withTitle: "Hide Others", action: #selector(NSApplication.hideOtherApplications), keyEquivalent: "h")
+        hideOthers.keyEquivalentModifierMask = [.command, .option]
+        menu.addItem(withTitle: "Show All", action: #selector(NSApplication.unhideAllApplications), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Lefteye", action: #selector(NSApplication.terminate), keyEquivalent: "q")
+        return menu
+    }
+
+    private static func fileMenu() -> NSMenu {
+        let menu = NSMenu(title: "File")
+        menu.addItem(withTitle: "Open…", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
+        menu.addItem(withTitle: recentDocuments.menu.title, action: nil, keyEquivalent: "").submenu = recentDocuments.menu
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose), keyEquivalent: "w")
+        return menu
+    }
+
+    private static func editMenu() -> NSMenu {
+        let menu = NSMenu(title: "Edit")
+        menu.addItem(withTitle: "Copy", action: #selector(NSText.copy), keyEquivalent: "c")
+        menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+        return menu
+    }
+
+    private static func viewMenu() -> NSMenu {
+        let menu = NSMenu(title: "View")
+        menu.addItem(withTitle: "Bigger", action: #selector(PageViewController.makeTextBigger), keyEquivalent: "+")
+        let unshifted = menu.addItem(withTitle: "Bigger", action: #selector(PageViewController.makeTextBigger), keyEquivalent: "=")
+        unshifted.isHidden = true
+        unshifted.allowsKeyEquivalentWhenHidden = true
+        menu.addItem(withTitle: "Smaller", action: #selector(PageViewController.makeTextSmaller), keyEquivalent: "-")
+        menu.addItem(withTitle: "Actual Size", action: #selector(PageViewController.makeTextStandardSize), keyEquivalent: "0")
+        return menu
+    }
+
+    private static func windowMenu() -> NSMenu {
+        let menu = NSMenu(title: "Window")
+        menu.addItem(withTitle: "Minimize", action: #selector(NSWindow.performMiniaturize), keyEquivalent: "m")
+        menu.addItem(withTitle: "Zoom", action: #selector(NSWindow.performZoom), keyEquivalent: "")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront), keyEquivalent: "")
+        NSApplication.shared.windowsMenu = menu
+        return menu
+    }
+}
+
+@MainActor
+final class RecentDocumentsMenu: NSObject, NSMenuDelegate {
+    let menu = NSMenu(title: "Open Recent")
+
+    override init() {
+        super.init()
+        menu.delegate = self
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        let documents = NSDocumentController.shared.recentDocumentURLs
+        for url in documents {
+            let item = menu.addItem(withTitle: url.lastPathComponent, action: #selector(open), keyEquivalent: "")
+            item.target = self
+            item.representedObject = url
+            item.toolTip = url.path
+        }
+        if !documents.isEmpty { menu.addItem(.separator()) }
+        menu.addItem(withTitle: "Clear Menu", action: #selector(NSDocumentController.clearRecentDocuments), keyEquivalent: "")
+    }
+
+    @objc private func open(_ sender: NSMenuItem) {
+        guard let url = sender.representedObject as? URL else { return }
+        NSDocumentController.shared.openDocument(withContentsOf: url, display: true) { _, _, error in
+            if let error { NSDocumentController.shared.presentError(error) }
+        }
+    }
+}

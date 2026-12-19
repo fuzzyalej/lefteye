@@ -7,6 +7,7 @@ let package = Package(
     products: [
         .library(name: "LefteyeCore", targets: ["LefteyeCore"]),
         .library(name: "LefteyeUI", targets: ["LefteyeUI"]),
+        .executable(name: "page-snapshot", targets: ["PageSnapshot"]),
     ],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-markdown.git", exact: "0.9.0"),
@@ -16,12 +17,17 @@ let package = Package(
             name: "LefteyeCore",
             dependencies: [.product(name: "Markdown", package: "swift-markdown")]
         ),
-        .target(name: "LefteyeUI", dependencies: ["LefteyeCore"]),
+        .target(name: "LefteyeUI", dependencies: ["LefteyeCore"], resources: [.process("Resources")]),
+        .executableTarget(name: "PageSnapshot", dependencies: ["LefteyeCore", "LefteyeUI"]),
         .testTarget(
             name: "LefteyeCoreTests",
             dependencies: ["LefteyeCore", .product(name: "Markdown", package: "swift-markdown")],
             resources: [.copy("Fixtures")]
         ),
-        .testTarget(name: "LefteyeUITests", dependencies: ["LefteyeUI"]),
+        .testTarget(
+            name: "LefteyeUITests",
+            dependencies: ["LefteyeCore", "LefteyeUI", .product(name: "Markdown", package: "swift-markdown")],
+            resources: [.copy("Fixtures")]
+        ),
     ]
 )
