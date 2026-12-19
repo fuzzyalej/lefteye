@@ -1,14 +1,30 @@
 import AppKit
 import LefteyeCore
+import UniformTypeIdentifiers
 
 @objc(MarkdownDocument)
 public final class MarkdownDocument: NSDocument {
     private(set) var source = SourceText(data: Data())
     private(set) var model = PageModel(source: "")
 
+    public nonisolated static let markdownType = "net.daringfireball.markdown"
+    public nonisolated static let plainTextType = UTType.plainText.identifier
+
+    public nonisolated override class var readableTypes: [String] { [markdownType, plainTextType] }
+
+    public nonisolated static func canRead(type: String) -> Bool {
+        if readableTypes.contains(type) { return true }
+        guard let candidate = UTType(type) else { return false }
+        return readableTypes.compactMap(UTType.init).contains { candidate.conforms(to: $0) }
+    }
+
+    nonisolated static func isText(_ source: SourceText) -> Bool {
+        !source.text.utf8.contains(0)
+    }
+
     public nonisolated override func read(from data: Data, ofType typeName: String) throws {
         let source = SourceText(data: data)
-        guard !source.text.utf8.contains(0) else { throw UnreadableFile() }
+        guard Self.isText(source) else { throw UnreadableFile() }
         MainActor.assumeIsolated {
             self.source = source
             model = PageModel(source: source.text)

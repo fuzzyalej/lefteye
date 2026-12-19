@@ -22,14 +22,39 @@ targets:
     dependencies:
       - package: Lefteye
         product: LefteyeUI
+      - package: Lefteye
+        product: LefteyeCommand
+      - target: LefteyeCLI
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+        codeSign: true
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.lefteye.Lefteye
+        PRODUCT_BUNDLE_IDENTIFIER: com.lefteye.Lefteye$(LEFTEYE_BUNDLE_SUFFIX)
         CODE_SIGN_STYLE: Manual
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: false
         GENERATE_INFOPLIST_FILE: false
         INFOPLIST_FILE: App/Info.plist
+  LefteyeCLI:
+    type: tool
+    productName: lefteye
+    platform: macOS
+    sources:
+      - path: CLI
+        excludes:
+          - test.sh
+    dependencies:
+      - package: Lefteye
+        product: LefteyeCommand
+    settings:
+      base:
+        PRODUCT_NAME: lefteye
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        ENABLE_HARDENED_RUNTIME: false
+        SKIP_INSTALL: true
 schemes:
   Lefteye:
     build:

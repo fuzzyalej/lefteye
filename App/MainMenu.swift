@@ -4,6 +4,7 @@ import LefteyeUI
 @MainActor
 enum MainMenu {
     private static let recentDocuments = RecentDocumentsMenu()
+    private static let terminalCommand = TerminalCommandInstaller()
 
     static func make() -> NSMenu {
         let menu = NSMenu()
@@ -18,6 +19,10 @@ enum MainMenu {
     private static func appMenu() -> NSMenu {
         let menu = NSMenu(title: "Lefteye")
         menu.addItem(withTitle: "About Lefteye", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        menu.addItem(.separator())
+        let install = menu.addItem(
+            withTitle: "Install Terminal Command…", action: #selector(TerminalCommandInstaller.installTerminalCommand), keyEquivalent: "")
+        install.target = terminalCommand
         menu.addItem(.separator())
         let services = NSMenu(title: "Services")
         menu.addItem(withTitle: services.title, action: nil, keyEquivalent: "").submenu = services
