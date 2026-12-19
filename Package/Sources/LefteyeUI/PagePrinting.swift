@@ -1,13 +1,37 @@
 import AppKit
 import LefteyeCore
 
+@MainActor
+struct PageMedium {
+    let textSize: TextSize
+    let pixelsPerPoint: CGFloat
+    let appearance: NSAppearance?
+    let isPaper: Bool
+
+    static let paper = PageMedium(textSize: TextSize.all[0], pixelsPerPoint: 4, appearance: NSAppearance(named: .aqua), isPaper: true)
+    static let screen = PageMedium(textSize: .medium, pixelsPerPoint: 1, appearance: nil, isPaper: false)
+
+    func margins(width: CGFloat, theme: Theme) -> PageMargins {
+        isPaper ? PageMargins(paperWidth: width, theme: theme) : PageMargins(width: width, theme: theme)
+    }
+
+    func insets(_ theme: Theme) -> (top: CGFloat, bottom: CGFloat) {
+        isPaper ? (0, 0) : (theme.layout.topInset, theme.layout.bottomInset)
+    }
+
+    func perform<Result>(_ body: () -> Result) -> Result {
+        guard let appearance else { return body() }
+        var result: Result?
+        appearance.performAsCurrentDrawingAppearance { result = body() }
+        return result ?? body()
+    }
+}
+
 final class PagePrintView: NSView {
-    static let textSize = TextSize.all[0]
-    static let pixelsPerPoint: CGFloat = 4
     static let shortestSplitParagraph = 3
-    private static let paper = NSAppearance(named: .aqua)
 
     let page: AttributedPage
+    let medium: PageMedium
     private let model: PageModel
     private let layoutManager = NSTextLayoutManager()
     private let fragments = FragmentProvider()
@@ -15,14 +39,20 @@ final class PagePrintView: NSView {
     private var paperSize = CGSize.zero
     private(set) var pageTops: [CGFloat] = [0]
 
-    init(source: String, theme: Theme, images: ImageStore, printInfo: NSPrintInfo) {
-        let theme = theme.sized(text: Self.textSize.scale, width: .medium)
+    convenience init(source: String, theme: Theme, images: ImageStore, printInfo: NSPrintInfo) {
+        self.init(source: source, theme: theme, images: images, medium: .paper)
+        fit(to: printInfo)
+    }
+
+    init(source: String, theme: Theme, images: ImageStore, medium: PageMedium) {
+        let theme = theme.sized(text: medium.textSize.scale, width: .medium)
         let model = PageModel(source: source)
         self.model = model
-        page = Self.onPaper { AttributedPage(model: model, theme: theme, images: images) }
-        margins = PageMargins(paperWidth: theme.layout.columnWidth, theme: theme)
+        self.medium = medium
+        page = medium.perform { AttributedPage(model: model, theme: theme, images: images) }
+        margins = medium.margins(width: theme.layout.columnWidth, theme: theme)
         super.init(frame: .zero)
-        appearance = Self.paper
+        appearance = medium.appearance
         layoutManager.usesFontLeading = false
         layoutManager.delegate = fragments
         let container = NSTextContainer(size: .zero)
@@ -30,7 +60,6 @@ final class PagePrintView: NSView {
         layoutManager.textContainer = container
         page.storage.addTextLayoutManager(layoutManager)
         page.storage.primaryTextLayoutManager = layoutManager
-        fit(to: printInfo)
     }
 
     @available(*, unavailable)
@@ -38,23 +67,20 @@ final class PagePrintView: NSView {
 
     override var isFlipped: Bool { true }
 
-    private static func onPaper<Result>(_ body: () -> Result) -> Result {
-        guard let paper else { return body() }
-        var result: Result?
-        paper.performAsCurrentDrawingAppearance { result = body() }
-        return result ?? body()
-    }
-
     func fit(to printInfo: NSPrintInfo) {
         let scale = printInfo.scalingFactor > 0 ? printInfo.scalingFactor : 1
-        let size = CGSize(
-            width: max(1, (printInfo.paperSize.width - printInfo.leftMargin - printInfo.rightMargin) / scale),
-            height: max(1, (printInfo.paperSize.height - printInfo.topMargin - printInfo.bottomMargin) / scale))
+        fit(
+            to: CGSize(
+                width: max(1, (printInfo.paperSize.width - printInfo.leftMargin - printInfo.rightMargin) / scale),
+                height: max(1, (printInfo.paperSize.height - printInfo.topMargin - printInfo.bottomMargin) / scale)))
+    }
+
+    func fit(to size: CGSize) {
         guard size != paperSize else { return }
         let isRefit = paperSize != .zero
         paperSize = size
-        margins = PageMargins(paperWidth: size.width, theme: page.theme)
-        Self.onPaper {
+        margins = medium.margins(width: size.width, theme: page.theme)
+        medium.perform {
             layoutManager.textContainer?.lineFragmentPadding = page.theme.layout.gutter
             layoutManager.textContainer?.size = CGSize(width: margins.containerWidth, height: 0)
             page.columnWidth = margins.columnWidth
@@ -64,8 +90,10 @@ final class PagePrintView: NSView {
             layoutManager.invalidateLayout(for: page.storage.documentRange)
             layoutManager.ensureLayout(for: page.storage.documentRange)
         }
-        let height = max(1, layoutManager.usageBoundsForTextContainer.maxY.rounded(.up))
+        let insets = medium.insets(page.theme)
+        let height = max(1, (insets.top + layoutManager.usageBoundsForTextContainer.maxY + insets.bottom).rounded(.up))
         setFrameSize(NSSize(width: size.width, height: height))
+        guard medium.isPaper else { return }
         let breaks = allowedBreaks()
         pageTops = Self.splitPages(height: height, pageHeight: size.height, breaks: breaks.preferred, fallbacks: breaks.fallbacks)
     }
@@ -97,8 +125,12 @@ final class PagePrintView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let shown = fragments(in: dirtyRect)
-        Self.onPaper {
-            page.images.printing(atScale: Self.pixelsPerPoint) {
+        medium.perform {
+            if !medium.isPaper {
+                page.color(.page).setFill()
+                dirtyRect.fill()
+            }
+            page.images.printing(atScale: medium.pixelsPerPoint) {
                 for (fragment, origin) in shown { fragment.drawBackground(at: origin, in: context) }
                 for (fragment, origin) in shown { fragment.draw(at: origin, in: context) }
             }
@@ -106,6 +138,8 @@ final class PagePrintView: NSView {
     }
 
     private func fragments(in rect: NSRect) -> [(BlockFragment, CGPoint)] {
+        let top = medium.insets(page.theme).top
+        let rect = rect.offsetBy(dx: 0, dy: -top)
         let start = layoutManager.textLayoutFragment(for: CGPoint(x: 0, y: rect.minY))?.rangeInElement.location
         var first = start ?? page.storage.documentRange.location
         layoutManager.enumerateTextLayoutFragments(from: first, options: .reverse) { fragment in
@@ -118,7 +152,7 @@ final class PagePrintView: NSView {
             let origin = CGPoint(x: frame.minX + margins.containerOrigin, y: frame.minY)
             guard origin.y < rect.maxY else { return false }
             let drawn = fragment.renderingSurfaceBounds.offsetBy(dx: origin.x, dy: origin.y)
-            if let fragment = fragment as? BlockFragment, drawn.intersects(rect) { found.append((fragment, origin)) }
+            if let fragment = fragment as? BlockFragment, drawn.intersects(rect) { found.append((fragment, CGPoint(x: origin.x, y: origin.y + top))) }
             return true
         }
         return found

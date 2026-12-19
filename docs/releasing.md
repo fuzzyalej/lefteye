@@ -28,9 +28,9 @@ Lefteye has no Apple Developer ID. The app is signed ad hoc and isn't notarized.
    sh packaging/test.sh
    ```
 
-   The test runs `scripts/release.sh`, then checks the app, the disk image, and the formula. It installs the formula from a temporary local tap and checks the installed app's signature and quarantine attribute. It then opens a file in a copy of the app in a temporary folder. The copy has the bundle identifier `com.lefteye.packaging-test`, so the test doesn't touch your Lefteye preferences or Open Recent list. The test uninstalls the formula afterward. It removes the tap afterward, even if a step fails. The last line is `PASS`.
+   The test runs `scripts/release.sh`, then checks the app, the disk image, and the formula. In each copy of the app, it checks that the Quick Look extension is there, with its resources and its sandbox entitlements. It installs the formula from a temporary local tap and checks the installed app's signature and quarantine attribute. It then opens a file in a copy of the app in a temporary folder. The copy has the bundle identifier `com.lefteye.packaging-test` and no Quick Look extension, so the test doesn't touch your Lefteye preferences, Open Recent list, or Quick Look previews. The test uninstalls the formula afterward. It removes the tap afterward, even if a step fails. The last line is `PASS`.
 
-`scripts/release.sh` builds the Release configuration for Apple silicon and Intel (`arm64` and `x86_64`), checks that both binaries hold both architectures, and signs the app and the `lefteye` command ad hoc. It writes these files to `build/release`:
+`scripts/release.sh` builds the Release configuration for Apple silicon and Intel (`arm64` and `x86_64`), and checks that the app, the `lefteye` command, and the Quick Look extension hold both architectures. It signs all three ad hoc. It signs the Quick Look extension with the entitlements from the build, because macOS loads a Quick Look extension only if it's sandboxed. It writes these files to `build/release`:
 
 - `Lefteye-<version>.tar.gz`
 - `Lefteye-<version>.dmg`

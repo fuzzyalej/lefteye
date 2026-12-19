@@ -17,6 +17,7 @@ Lefteye is a native macOS app that opens a markdown file as a typeset page and l
 - **Plain markdown stays plain.** Lefteye saves a normal `.md` file. It changes only the lines you edit, and it keeps the file's encoding and line endings.
 - **Works with VoiceOver.** VoiceOver reads headings, lists, checkboxes, links, tables, images, and callouts, with rotors for headings, links, tables, and images.
 - **Print the page.** Choose **File** > **Print** to print the typeset page, not the markdown. It prints in the window's theme, in its light look, on white paper. Wide tables and tall images shrink to fit the page.
+- **Preview in Finder.** Select a markdown file in Finder and press Space. Quick Look shows the typeset page in your theme, in light or dark mode to match your Mac. You can't edit in the preview.
 
 When you click a block, it shows its markdown. The list number, the `**` around bold text, and the link address appear only there, and the number hangs in the margin:
 
@@ -60,6 +61,10 @@ Lefteye isn't notarized by Apple, so macOS blocks it the first time you open it.
 1. Select **Open Anyway** again, and enter your password if macOS asks for it.
 
 You only do this once.
+
+### Turn on Quick Look previews
+
+macOS finds the Quick Look preview after you open Lefteye once. If Space still shows plain text, open **System Settings** > **General** > **Login Items & Extensions**, select **Quick Look**, and turn on **Lefteye**.
 
 ## Open files from Terminal
 
@@ -198,6 +203,9 @@ macOS 15 or later, on Apple silicon or Intel.
 - While you edit a very large block, its long lines wrap early, every few hundred words. They wrap normally again when you stop editing. A very long line without spaces can still be slow to edit.
 - When you print, a table row or front matter taller than a page is cut at the page edge.
 - Saving a 60,000-line file with mixed line endings can be slow after you paste a moved section.
+- Quick Look previews show local images as their alt text, because macOS doesn't let the preview read other files. Web images also show as alt text. The preview never loads them.
+- Quick Look previews show the first 64 KB or so of a large file, and say so at the end.
+- Quick Look previews use your theme, but not your text size, page width, or **Light** or **Dark** choice.
 - Lefteye is tested on macOS 27. It should work on macOS 15 or later.
 
 ## Why Lefteye?

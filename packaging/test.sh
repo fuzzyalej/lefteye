@@ -25,6 +25,18 @@ installed=0
 cache=""
 
 pass() { echo "ok    $1"; }
+
+has_preview() {
+    appex="$1/Contents/PlugIns/LefteyeQuickLook.appex"
+    [ -d "$appex" ] || return 1
+    [ -f "$appex/Contents/Resources/Lefteye_LefteyeUI.bundle/Contents/Resources/themes.json" ] || return 1
+    entitlements=$(codesign -d --entitlements - --xml "$appex" 2>/dev/null) || return 1
+    case "$entitlements" in
+        *get-task-allow*) return 1 ;;
+        *com.apple.security.app-sandbox*com.apple.security.temporary-exception.shared-preference.read-only*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
 fail() {
     echo "FAIL  $1" >&2
     [ $# -gt 1 ] && echo "      $2" >&2
@@ -93,7 +105,7 @@ export HOMEBREW_LOGS="$work/logs"
 
 sh "$root/scripts/release.sh"
 
-for binary in "$out/Lefteye.app/Contents/MacOS/Lefteye" "$out/Lefteye.app/Contents/Helpers/lefteye"; do
+for binary in "$out/Lefteye.app/Contents/MacOS/Lefteye" "$out/Lefteye.app/Contents/Helpers/lefteye" "$out/Lefteye.app/Contents/PlugIns/LefteyeQuickLook.appex/Contents/MacOS/LefteyeQuickLook"; do
     archs=$(lipo -archs "$binary")
     case " $archs " in
         *" arm64 "*) ;;
@@ -104,7 +116,7 @@ for binary in "$out/Lefteye.app/Contents/MacOS/Lefteye" "$out/Lefteye.app/Conten
         *) fail "$binary is universal" "architectures: $archs" ;;
     esac
 done
-pass "app and command are universal"
+pass "app, command, and Quick Look extension are universal"
 
 if arch -x86_64 /usr/bin/true >/dev/null 2>&1; then
     intel=$(arch -x86_64 "$out/Lefteye.app/Contents/Helpers/lefteye" --version 2>&1) || fail "the x86_64 command runs" "output: $intel"
@@ -116,6 +128,8 @@ fi
 
 codesign --verify --deep --strict "$out/Lefteye.app" || fail "app passes codesign verification"
 pass "app passes codesign verification"
+has_preview "$out/Lefteye.app" || fail "app holds a sandboxed Quick Look extension with its resources"
+pass "app holds a sandboxed Quick Look extension with its resources"
 
 entries=$(tar -tzf "$tarball" | cut -d / -f 1 | sort -u)
 [ "$entries" = "Lefteye.app" ] || fail "tarball holds only Lefteye.app" "top level: $entries"
@@ -134,6 +148,8 @@ pass "volume is named Lefteye $version"
 [ -d "$mnt/Lefteye.app" ] || fail "disk image holds Lefteye.app"
 codesign --verify --deep --strict "$mnt/Lefteye.app" || fail "app on the disk image passes codesign verification"
 pass "disk image holds a signed Lefteye.app"
+has_preview "$mnt/Lefteye.app" || fail "app on the disk image holds a sandboxed Quick Look extension"
+pass "app on the disk image holds a sandboxed Quick Look extension"
 [ -L "$mnt/Applications" ] && [ "$(readlink "$mnt/Applications")" = "/Applications" ] || fail "disk image holds an Applications link"
 pass "disk image holds an Applications link"
 hdiutil detach -quiet "$mnt" || fail "disk image detaches"
@@ -166,6 +182,8 @@ pass "brew test $formula"
 
 codesign --verify --deep --strict "$installed_app" || fail "installed app passes codesign verification"
 pass "installed app passes codesign verification"
+has_preview "$installed_app" || fail "installed app holds a sandboxed Quick Look extension"
+pass "installed app holds a sandboxed Quick Look extension"
 if xattr -r "$installed_app" | grep -q com.apple.quarantine; then
     fail "installed app has no quarantine attribute"
 fi
@@ -173,6 +191,7 @@ pass "installed app has no quarantine attribute"
 
 test_app="$work/Lefteye.app"
 ditto "$installed_app" "$test_app" || fail "the test copy of the app is created"
+rm -rf "$test_app/Contents/PlugIns"
 /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier com.lefteye.packaging-test" "$test_app/Contents/Info.plist" || fail "the test copy has its own bundle identifier"
 codesign --force --deep --sign - --timestamp=none "$test_app" >/dev/null 2>&1 || fail "the test copy is signed ad hoc"
 codesign --verify --deep --strict "$test_app" || fail "the test copy passes codesign verification"

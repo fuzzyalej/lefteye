@@ -25,7 +25,7 @@ This article explains how to build Lefteye, run its tests, and send a change. To
    xcodegen
    ```
 
-   Git ignores `Lefteye.xcodeproj`. Run `xcodegen` again after you add or remove files in `App/`, `AppTests/`, or `CLI/`, or after you change `project.yml`.
+   Git ignores `Lefteye.xcodeproj`. Run `xcodegen` again after you add or remove files in `App/`, `AppTests/`, `CLI/`, or `QuickLook/`, or after you change `project.yml`.
 
 1. Build the app:
 
@@ -47,6 +47,7 @@ You can also open `Lefteye.xcodeproj` in Xcode and run the **Lefteye** scheme.
 |---|---|
 | `App/` | The app: menus, document window, and Settings. A thin shell around `LefteyeUI`. |
 | `CLI/` | The `lefteye` command. The app carries it in `Lefteye.app/Contents/Helpers`. |
+| `QuickLook/` | The Quick Look preview extension, with its `Info.plist` and entitlements. The app carries it in `Lefteye.app/Contents/PlugIns`. |
 | `Package/Sources/LefteyeCore/` | Source text, blocks, rendering, the position map, and the page model. Foundation only. |
 | `Package/Sources/LefteyeUI/` | The page in TextKit 2, themes, images, tables, front matter, and printing. |
 | `Package/Sources/LefteyeCommand/` | Argument parsing and paths for the `lefteye` command. |
@@ -61,7 +62,7 @@ Run the first two commands before every pull request. Run the other two when you
 | Command | What it tests | What it needs and touches |
 |---|---|---|
 | `swift test --package-path Package --no-parallel` | `LefteyeCore`, `LefteyeUI`, and `LefteyeCommand` | About 1.5 GB of memory. Windows stay off screen. The printing tests print to PDF files in a temporary folder, with no printer and no print panel. Nothing else outside the repository. Takes about 10 minutes. |
-| `xcodebuild -scheme Lefteye -derivedDataPath build test` | The Settings and menu tests in `AppTests/` | Run `xcodegen` first. The tests use their own preferences and a stand-in for the default app, so your settings don't change. |
+| `xcodebuild -scheme Lefteye -derivedDataPath build test` | The Settings, menu, and Quick Look settings tests in `AppTests/` | Run `xcodegen` first. The tests use their own preferences and a stand-in for the default app, so your settings don't change. |
 | `sh CLI/test.sh` | The `lefteye` command | Quit Lefteye first. The test builds a copy with the bundle identifier `com.lefteye.Lefteye.cli-test` in a temporary folder, and opens its windows for about 30 seconds. Don't type while it runs. To check window names, your terminal needs Accessibility permission. Without it, the test skips those checks. Afterward it removes the copy and its preferences. It doesn't change `/usr/local/bin`. |
 | `sh packaging/test.sh` | The release build, disk image, and Homebrew formula | Needs Homebrew, a committed working tree, and Accessibility and Automation permission for your terminal. `lefteye` must not be installed with Homebrew. The test writes to `build/release` and `packaging/lefteye.rb`, installs the formula from a temporary tap named `lefteye-test/local`, and opens a copy of the app with the bundle identifier `com.lefteye.packaging-test`. It removes the formula and the tap afterward, even if a step fails. |
 
@@ -80,6 +81,23 @@ LEFTEYE_SPEED=1 swift test --package-path Package -c release --no-parallel --fil
 They take several minutes, need about 1.7 GB of memory, and keep their windows off screen. Each result is a `SPEED` line in the output. To test only some files, set `LEFTEYE_SPEED_FILES` to a comma-separated list of `fixtures100K`, `fixtures1000K`, `fixtures5000K`, and `dense5000K`. Two tests ignore this list and always run: `replaceAll`, and `keystrokeInLargeBlock`, which types in a 5,000-row table, a 20,000-line code block, and a line of about 500 KB.
 
 Run the speed tests when you change how the page opens, lays out, or applies edits, or how a block renders.
+
+### Check the Quick Look preview
+
+The `PagePreviewTests` suite tests the preview page. To see the preview in Quick Look, build the app, and then run:
+
+```sh
+qlmanage -p docs/images/sample.md
+```
+
+A Debug build registers its Quick Look extension with macOS, so it can take over from an installed Lefteye. When you're done, remove the registration:
+
+```sh
+pluginkit -r build/Build/Products/Debug/Lefteye.app/Contents/PlugIns/LefteyeQuickLook.appex
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u build/Build/Products/Debug/Lefteye.app
+```
+
+To see which extension macOS uses, run `pluginkit -m -v -p com.apple.quicklook.preview | grep -i lefteye`.
 
 ## Update the README screenshots
 

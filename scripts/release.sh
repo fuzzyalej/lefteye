@@ -6,6 +6,8 @@ out="$root/build/release"
 derived="$out/DerivedData"
 app="$out/Lefteye.app"
 helper="$app/Contents/Helpers/lefteye"
+appex="$app/Contents/PlugIns/LefteyeQuickLook.appex"
+entitlements="$out/QuickLook.entitlements"
 version=$(sed -n 's/^ *MARKETING_VERSION: *"\{0,1\}\([^"]*\)"\{0,1\} *$/\1/p' "$root/project.yml" | head -n 1)
 
 for tool in xcodegen xcodebuild codesign hdiutil; do
@@ -65,7 +67,7 @@ if ! xcodebuild \
 fi
 ditto "$derived/Build/Products/Release/Lefteye.app" "$app"
 
-for binary in "$app/Contents/MacOS/Lefteye" "$helper"; do
+for binary in "$app/Contents/MacOS/Lefteye" "$helper" "$appex/Contents/MacOS/LefteyeQuickLook"; do
     archs=$(lipo -archs "$binary")
     for arch in arm64 x86_64; do
         case " $archs " in
@@ -80,9 +82,17 @@ done
 
 echo "==> Signing"
 xattr -cr "$app"
+codesign -d --entitlements - --xml "$appex" >"$entitlements" 2>/dev/null
+/usr/libexec/PlistBuddy -c "Delete :com.apple.security.get-task-allow" "$entitlements" >/dev/null 2>&1 || true
+if ! grep -q "com.apple.security.app-sandbox" "$entitlements"; then
+    echo "release: $appex has no sandbox entitlement" >&2
+    exit 1
+fi
 sign --deep "$app"
+sign --identifier com.lefteye.Lefteye.QuickLook --entitlements "$entitlements" "$appex"
 sign --identifier com.lefteye.lefteye "$helper"
 sign --identifier com.lefteye.Lefteye "$app"
+rm -f "$entitlements"
 codesign --verify --deep --strict "$app"
 
 echo "==> Packing $tarball"

@@ -21,6 +21,7 @@ Lefteye hides markdown symbols by removing them from the displayed text, not by 
 | `LefteyeCommand` | Foundation | Arguments and paths for the `lefteye` command. |
 | `PageSnapshot` | `LefteyeCore`, `LefteyeUI` | The `page-snapshot` tool, which draws a page to PNG files without a window. |
 | App target | `LefteyeUI`, `LefteyeCommand` | A thin shell: menus, Settings, and the terminal command installer. The document class, `MarkdownDocument`, and its print operation are in `LefteyeUI`. |
+| `LefteyeQuickLook` | `LefteyeUI`, QuickLookUI | The Quick Look preview extension. See [Quick Look](#quick-look). |
 
 ## Offsets
 
@@ -379,7 +380,7 @@ The page stays one `NSTextView`, which VoiceOver reads as a text area. `PageAcce
 
 ## Printing
 
-**File > Print** prints the rendered page, not the markdown. `MarkdownDocument.printOperation(withSettings:)` builds a `PagePrintView`: an off-screen view with its own `AttributedPage` and `NSTextLayoutManager`. The window's text view isn't printed, so the caret, the selection, find highlights, and the symbols of the active block never show.
+**File > Print** prints the rendered page, not the markdown. `MarkdownDocument.printOperation(withSettings:)` builds a `PagePrintView`: an off-screen view with its own `AttributedPage` and `NSTextLayoutManager`. A `PageMedium` sets how it draws. Printing uses `.paper`. [Quick Look](#quick-look) uses `.screen`. The window's text view isn't printed, so the caret, the selection, find highlights, and the symbols of the active block never show.
 
 - **Whole document.** The print view reads `PageModel.wholeSource`, including the part of a large file that's still loading, and lays out all of it. [Large pages](#large-pages) rules don't apply.
 - **Look.** It uses the window's theme in its light appearance, at the smallest text size (75%). It doesn't fill the page color, so the paper stays white and the text is dark in every theme and in Dark Mode.
@@ -392,3 +393,15 @@ The page stays one `NSTextView`, which VoiceOver reads as a text area. `PageAcce
 - **Images.** The print view shares the window's `ImageStore`, so downloaded web images print. While the view draws, `ImageStore.printing(atScale:_:)` decodes images at once, at 4 pixels per point, instead of in the background. This covers [images in text](#images-in-text) too.
 
 Two things are still cut at the page height, because they have no allowed break inside: a table row taller than a page, and front matter taller than a page.
+
+## Quick Look
+
+When you press Space on a markdown file in Finder, Quick Look shows the typeset page. The `LefteyeQuickLook` target is a view-based Quick Look preview extension. The app carries it in `Lefteye.app/Contents/PlugIns`.
+
+- **File types.** `QLSupportedContentTypes` lists only `net.daringfireball.markdown`. It doesn't list `public.plain-text`, so macOS keeps its own preview for other text files, such as source code.
+- **One renderer.** `PreviewViewController` adds a `PagePreviewView`, the public entry point in `LefteyeUI`. It holds a `PagePrintView` in a scroll view, with the `.screen` medium. Compared with `.paper`, the screen medium uses the medium text size, the window margins from `PageMargins(width:theme:)`, and the theme's top and bottom insets. It fills the page color and has no appearance of its own, so the preview follows light and dark mode.
+- **Read-only.** The preview has no text view, caret, or editing. It lays out the whole preview text at the window width, and again when the width changes.
+- **Theme.** `PreviewSettings` reads the `theme` key from the app's preferences. The extension is sandboxed, so its entitlements hold a read-only temporary exception for the app's preference domain, `com.lefteye.Lefteye`. Unlike an app group, this works with ad hoc signing. The domain is the extension's bundle identifier without its last part. If the key is missing or names an unknown theme, the preview uses Plain. It ignores text size, page width, and the app's **Light** or **Dark** choice.
+- **Images.** The preview's `ImageStore` has no folder and uses `OfflineImageLoader`, which always fails. The extension also has no network entitlement. A web image never loads and shows only its alt text, as on paper. A local image shows the missing-image panel with its alt text and path, because the sandbox can't read files next to the previewed file. A `data:` image shows.
+- **Large files.** `PreviewText` reads at most 256 KB of the file and shows at most 64 K UTF-16 units. A longer text ends at the start of the last top-level block in the second half of that limit, or else at the start of a line. If that leaves a code fence open, `PreviewText` closes it. A note at the end says the preview shows only the start of the file. A 5 MB file previews in about half a second in a Debug build.
+- **Signing.** `scripts/release.sh` signs the app with `--deep`, which drops the extension's entitlements. So it signs the extension again with the entitlements that Xcode gave it. Without the sandbox entitlement, macOS doesn't load the extension.
