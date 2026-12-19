@@ -54,6 +54,7 @@ import Testing
 
     @Test func htmlSizesStayInASaneRange() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.png", width: 100, height: 50)
         let huge = "1" + String(repeating: "0", count: 400)
         let tags = [
@@ -82,6 +83,7 @@ import Testing
         let watchdog = Watchdog(seconds: 300, "decoding distorted SVG sizes")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
+        defer { folder.remove() }
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"100\" height=\"100\"><circle cx=\"50\" cy=\"50\" r=\"50\" fill=\"#3380E6\"/></svg>"
         try Data(svg.utf8).write(to: folder.url.appendingPathComponent("a.svg"))
         let tags = [
@@ -105,6 +107,7 @@ import Testing
 
     @Test func aCenteredParagraphOfImagesIsDrawnInCenteredLines() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("logo.png", width: 300, height: 100)
         try folder.write("badge.png", width: 90, height: 20)
         let html = "<p align=\"center\">\n  <img src=\"logo.png\" alt=\"Logo\"><br>\n  <a href=\"x\"><img src=\"badge.png\"></a>\n  <img src=\"badge.png\" width=\"45\">\n</p>"
@@ -131,6 +134,7 @@ import Testing
 
     @Test func aSingleImageTagIsABlockImageWithItsSize() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("logo.png", width: 50, height: 25)
         let page = OpenPage("<img src=\"logo.png\" alt=\"Logo\" width=\"200\">\n\nafter", folder: folder.url)
         let image = try #require(page.fragments[0].placedObject?.content as? ImageContent)
@@ -173,6 +177,7 @@ import Testing
 
     @Test func aResizedWindowResizesTheBlock() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("wide.png", width: 1000, height: 500)
         let page = OpenPage("<p align=\"center\"><img src=\"wide.png\"></p>\n\nafter", folder: folder.url)
         let before = page.frame(of: "after").minY
@@ -187,6 +192,7 @@ import Testing
         let watchdog = Watchdog(seconds: 300, "redrawing a centered row of long screenshots")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
+        defer { folder.remove() }
         let png = try ImageFolder.image(width: 1400, height: 20000)
         for index in 0..<3 { try png.write(to: folder.url.appendingPathComponent("l\(index).png")) }
         let html = "<p align=\"center\"><img src=\"l0.png\"><br>\n<img src=\"l1.png\"><br>\n<img src=\"l2.png\"></p>"

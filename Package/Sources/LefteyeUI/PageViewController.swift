@@ -39,6 +39,7 @@ public final class PageViewController: NSViewController {
         super.init(nibName: nil, bundle: nil)
         images.onChange = { [weak self] change in self?.show(change) }
         page.isComposing = { [weak textView] in textView?.hasMarkedText() ?? false }
+        textView.startLoading()
     }
 
     @available(*, unavailable)
@@ -72,6 +73,11 @@ public final class PageViewController: NSViewController {
             NSScroller.preferredScrollerStyle == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: .legacy) : 0
         let width = layout.columnWidth + 2 * layout.gutter + scroller
         return NSSize(width: width, height: width)
+    }
+
+    func close() {
+        textView.close()
+        page.images.close()
     }
 
     func apply(_ changes: [PageChange], around sourceRange: Range<Int>? = nil) {
@@ -140,6 +146,7 @@ extension PageViewController: NSMenuItemValidation {
         textView.prepareForRestyle()
         let selection = textView.sourceSelection
         keepingTopLineInPlace {
+            textView.forgetAllDistantLayout()
             page.use(effectiveTheme)
             textView.useTheme()
             textView.select(source: selection)
@@ -152,13 +159,12 @@ extension PageViewController: NSMenuItemValidation {
 
     private func keepingTopLineInPlace(_ change: () -> Void) {
         guard isViewLoaded, let layoutManager = textView.textLayoutManager else { return change() }
-        let origin = textView.textContainerOrigin.y
-        let top = scrollView.contentView.bounds.minY - origin
-        guard top > 0, let anchor = TopAnchor(at: top, in: layoutManager, storage: page.storage, laysOutEverything: textView.canSettleHeight) else { return change() }
+        guard textView.canSettleHeight else { return textView.keepingTopLine(change) }
+        let top = scrollView.contentView.bounds.minY - textView.textContainerOrigin.y
+        guard top > 0, let anchor = TopAnchor(at: top, in: layoutManager, storage: page.storage, laysOutEverything: true) else { return change() }
         change()
-        let newOrigin = textView.textContainerOrigin.y
         guard let y = anchor.position(in: layoutManager, storage: page.storage) else { return }
-        scrollView.contentView.scroll(to: NSPoint(x: 0, y: (y + newOrigin).rounded()))
+        scrollView.contentView.scroll(to: NSPoint(x: 0, y: (y + textView.textContainerOrigin.y).rounded()))
         scrollView.reflectScrolledClipView(scrollView.contentView)
     }
 

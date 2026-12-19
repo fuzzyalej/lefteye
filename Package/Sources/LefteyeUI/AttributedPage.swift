@@ -4,6 +4,10 @@ import LefteyeCore
 @MainActor
 public final class AttributedPage {
     private static let mostChangesEditedOneByOne = 32
+    private static let mostSeparateChanges = 256
+    static let longestStyledAtOnce = 120_000
+    private static let mostBlocksInStyledPart = 400
+    private static let mostCharactersInStyledPart = 8 * 1024
 
     public let storage: NSTextContentStorage
     let images: ImageStore
@@ -17,18 +21,22 @@ public final class AttributedPage {
     private var tableOffsets: [CGFloat?] = []
     private var recorded: Set<Int> = []
     private(set) var isOutOfStep = false
+    private(set) var hasUnstyledBlocks = false
+    private var unstyledFrom = 0
     private var hasNewDefinitions = false
     private let locale: Locale
 
     var theme: Theme { style.theme }
     var wrapsCode = true
     var isComposing: @MainActor () -> Bool = { false }
+    var visibleRange: @MainActor () -> NSRange? = { nil }
+    var onUnstyledBlocks: @MainActor () -> Void = {}
 
     var columnWidth: CGFloat {
         didSet {
             guard columnWidth != oldValue else { return }
             writer.columnWidth = columnWidth
-            if bodyIndent != bodyIndent(forColumn: oldValue) { return rebuild() }
+            if bodyIndent != bodyIndent(forColumn: oldValue) { return restyleEverything() }
             restyleHTMLImages { _ in true }
         }
     }
@@ -63,6 +71,40 @@ public final class AttributedPage {
     func use(_ theme: Theme) {
         let keepsColors = theme.id == style.theme.id
         style = PageStyle(theme: theme, colors: keepsColors ? style.colors : nil, fonts: style.fonts)
+        restyleEverything()
+    }
+
+    func restyleNextPart() -> Bool {
+        guard hasUnstyledBlocks, let text = storage.textStorage else { return false }
+        guard !isOutOfStep, recorded.isEmpty else { return true }
+        if let visible = visibleBlocks(), contexts[visible].contains(where: { $0 == nil }) {
+            storage.performEditingTransaction { restyle(TouchedBlocks(Set(visible))) }
+            settleVisibleLayout()
+            return true
+        }
+        guard let first = contexts[min(unstyledFrom, contexts.count)...].firstIndex(where: { $0 == nil })
+            ?? contexts.firstIndex(where: { $0 == nil })
+        else {
+            hasUnstyledBlocks = false
+            return false
+        }
+        var end = first
+        var characters = 0
+        while end < lengths.count, end - first < Self.mostBlocksInStyledPart, characters < Self.mostCharactersInStyledPart {
+            characters += lengths[end] + 1
+            end += 1
+        }
+        storage.performEditingTransaction { restyle(TouchedBlocks(Set(first..<end))) }
+        let start = starts[first]
+        let stop = min(text.length, end < starts.count ? starts[end] : text.length)
+        text.ensureAttributesAreFixed(in: NSRange(location: start, length: max(0, stop - start)))
+        unstyledFrom = end
+        settleVisibleLayout()
+        return true
+    }
+
+    func reload() {
+        tableOffsets = []
         rebuild()
     }
 
@@ -90,6 +132,7 @@ public final class AttributedPage {
         }
         storage.performEditingTransaction {
             let isBatched = changes.count > Self.mostChangesEditedOneByOne
+                || changes.reduce(0) { $0 + max($1.replaced.count, $1.blocks.count) } > Self.mostChangesEditedOneByOne
             if isBatched { storage.textStorage?.beginEditing() }
             defer { if isBatched { storage.textStorage?.endEditing() } }
             guard !isOutOfStep else { return catchUp() }
@@ -97,11 +140,53 @@ public final class AttributedPage {
             let hasNativeEdits = !recorded.isEmpty
             recorded = []
             findStarts()
-            for change in changes { replace(change, &touched) }
+            for change in merged(changes) { replace(change, &touched) }
             findStarts()
             if hasNativeEdits { matchModel(touched.indices) }
             if let sourceRange { touched.add(blocks(touching: sourceRange)) }
             if hasNewDefinitions { refreshTables(&touched) }
+            restyle(touched)
+        }
+        settleVisibleLayout()
+    }
+
+    func appendLoaded(_ change: PageChange) -> Bool {
+        let first = lengths.count
+        guard change.replaced == first..<first, !isOutOfStep, recorded.isEmpty, !isComposing(),
+            model.blocks.count == first + change.blocks.count, let text = storage.textStorage
+        else { return false }
+        let neighborhood = Neighborhood(blocks: model.blocks, theme: theme)
+        lengths += change.blocks.map(\.text.utf16.count)
+        tableOffsets += Array(repeating: nil, count: change.blocks.count)
+        contexts += Array(repeating: nil, count: change.blocks.count)
+        findStarts()
+        let touched = TouchedBlocks(first > 0 ? [first - 1] : [])
+        if change.blocks.contains(where: { $0.block.kind == .linkDefinitions }) { hasNewDefinitions = true }
+        let added = NSMutableAttributedString()
+        var previous = first > 0 ? contexts[first - 1] : nil
+        for index in first..<lengths.count {
+            let context = BlockContext(index, in: neighborhood, after: previous)
+            contexts[index] = context
+            previous = context
+            added.append(writer.write(neighborhood.blocks[index], in: context, endsWithNewline: index + 1 < lengths.count))
+        }
+        if first > 0 { contexts[first - 1] = nil }
+        let start = text.length
+        storage.performEditingTransaction {
+            if first > 0 { text.replaceCharacters(in: NSRange(location: text.length, length: 0), with: "\n") }
+            text.append(added)
+            restyle(touched)
+        }
+        text.ensureAttributesAreFixed(in: NSRange(location: start, length: text.length - start))
+        settleVisibleLayout()
+        return true
+    }
+
+    func refreshTablesAfterLoading() {
+        guard hasNewDefinitions else { return }
+        storage.performEditingTransaction {
+            var touched = TouchedBlocks([])
+            refreshTables(&touched)
             restyle(touched)
         }
         settleVisibleLayout()
@@ -204,7 +289,31 @@ extension AttributedPage {
         width < theme.layout.narrowColumn ? 0 : theme.layout.bodyIndent
     }
 
+    private func restyleEverything() {
+        guard let visible = visibleRange(), let text = storage.textStorage, text.length > Self.longestStyledAtOnce, !isOutOfStep, recorded.isEmpty,
+            lengths.count == model.blocks.count
+        else { return rebuild() }
+        writer = BlockWriter(style: style, bodyIndent: bodyIndent, images: images, locale: locale)
+        writer.columnWidth = columnWidth
+        writer.margin = margin
+        writer.wrapsCode = wrapsCode
+        findDefinitions()
+        contexts = Array(repeating: nil, count: lengths.count)
+        hasUnstyledBlocks = true
+        unstyledFrom = 0
+        if let blocks = visibleBlocks(in: visible) { storage.performEditingTransaction { restyle(TouchedBlocks(Set(blocks))) } }
+        settleVisibleLayout()
+        onUnstyledBlocks()
+    }
+
+    private func visibleBlocks(in range: NSRange? = nil) -> ClosedRange<Int>? {
+        guard let range = range ?? visibleRange(), let first = position(at: range.location)?.block else { return nil }
+        let last = position(at: NSMaxRange(range))?.block ?? first
+        return first...min(max(first, last), lengths.count - 1)
+    }
+
     private func rebuild() {
+        hasUnstyledBlocks = false
         writer = BlockWriter(style: style, bodyIndent: bodyIndent, images: images, locale: locale)
         writer.columnWidth = columnWidth
         writer.margin = margin
@@ -240,6 +349,7 @@ extension AttributedPage {
         findDefinitions()
         recorded = []
         isOutOfStep = false
+        hasUnstyledBlocks = false
         restyle(TouchedBlocks(Set(blocks.indices)))
     }
 
@@ -260,6 +370,22 @@ extension AttributedPage {
             contexts[index] = nil
             touched.add(index...index)
         }
+    }
+
+    private func merged(_ changes: [PageChange]) -> [PageChange] {
+        guard changes.count > Self.mostSeparateChanges else { return changes }
+        var count = lengths.count
+        var lower = count
+        var kept = count
+        for change in changes {
+            guard change.replaced.upperBound <= count else { return changes }
+            lower = min(lower, change.replaced.lowerBound)
+            kept = min(kept, count - change.replaced.upperBound)
+            count += change.blocks.count - change.replaced.count
+        }
+        let blocks = model.blocks
+        guard count == blocks.count, lower <= count - kept else { return changes }
+        return [PageChange(replaced: lower..<(lengths.count - kept), blocks: Array(blocks[lower..<(count - kept)]))]
     }
 
     private func changesStructure(_ changes: [PageChange]) -> Bool {
@@ -371,7 +497,7 @@ extension AttributedPage {
             let old = contexts[index]
             guard context != old else { continue }
             contexts[index] = context
-            if old?.direction != context.direction, index + 1 < contexts.count { following = index + 1 }
+            if old?.direction != context.direction, index + 1 < contexts.count, contexts[index + 1] != nil { following = index + 1 }
             let endsWithNewline = index + 1 < neighborhood.blocks.count
             updateAttributes(at: starts[index], to: writer.write(neighborhood.blocks[index], in: context, endsWithNewline: endsWithNewline))
         }

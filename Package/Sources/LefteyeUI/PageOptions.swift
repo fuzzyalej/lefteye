@@ -115,7 +115,7 @@ extension PageViewController {
             if options.textSize != old.textSize { zoom = options.textSize.zoom }
             page.wrapsCode = options.wrapsCode
             restyle()
-            if options.pageWidth != old.pageWidth { fitWindowToPage() }
+            if options.pageWidth != old.pageWidth { textView.keepingTopLine { fitWindowToPage() } }
         } else if options.dimming != old.dimming {
             textView.redrawImages()
         }

@@ -16,8 +16,11 @@ struct EditingPage {
     var storage: NSTextStorage { open.storage }
     var source: String { model.source }
 
-    init(_ source: String, width: CGFloat? = nil, height: CGFloat = 900, theme: Theme = .plain, loader: (any ImageLoader)? = nil) {
-        open = OpenPage(source, width: width, height: height, theme: theme, loader: loader)
+    init(
+        _ source: String, width: CGFloat? = nil, height: CGFloat = 900, theme: Theme = .plain, loader: (any ImageLoader)? = nil,
+        staged: Bool = false
+    ) {
+        open = OpenPage(source, width: width, height: height, theme: theme, loader: loader, staged: staged)
         undo.groupsByEvent = false
         textView.undoManagerForEdits = undo
         textView.pasteboard = pasteboard

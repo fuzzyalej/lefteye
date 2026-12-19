@@ -44,6 +44,47 @@ import Testing
         #expect(try source.encode("new\na\nc\nd\ne\n") == Data("new\na\r\nc\r\nd\ne\n".utf8))
     }
 
+    @Test func aLargeMixedFileKeepsEveryUnchangedEndingAfterAFewEdits() throws {
+        let lines = (0..<120_000).map { "line \($0 % 7 == 0 ? "same" : String($0))" }
+        let endings = lines.indices.map { $0 % 3 == 0 ? "\r\n" : "\n" }
+        let source = SourceText(data: Data(zip(lines, endings).map { $0 + $1 }.joined().utf8))
+        var edited = lines
+        edited[60_000] = "changed"
+        edited.insert("inserted", at: 60_010)
+        edited.remove(at: 60_020)
+        var expected = zip(lines, endings).map { $0 + $1 }
+        expected[60_000] = "changed\n"
+        expected.insert("inserted\n", at: 60_010)
+        expected.remove(at: 60_020)
+        #expect(try source.encode(edited.map { $0 + "\n" }.joined()) == Data(expected.joined().utf8))
+    }
+
+    @Test func aMixedFileWithEveryLineChangedKeepsEachLinesEnding() throws {
+        let endings = (0..<50_000).map { $0 % 3 == 0 ? "\r\n" : "\n" }
+        let source = SourceText(data: Data(endings.enumerated().map { "line \($0.offset)" + $0.element }.joined().utf8))
+        let edited = endings.indices.map { "LINE \($0)\n" }.joined()
+        let expected = endings.enumerated().map { "LINE \($0.offset)" + $0.element }.joined()
+        #expect(try source.encode(edited) == Data(expected.utf8))
+    }
+
+    @Test func aMixedFileWithManyLinesAddedUsesTheMostCommonEndingForChangedLines() throws {
+        let endings = (0..<20_000).map { $0 % 3 == 0 ? "\n" : "\r\n" }
+        let source = SourceText(data: Data(endings.enumerated().map { "line \($0.offset)" + $0.element }.joined().utf8))
+        let edited = "first\n" + endings.indices.map { "LINE \($0)\n" }.joined() + "last\n"
+        let expected = "first\r\n" + endings.indices.map { "LINE \($0)\r\n" }.joined() + "last\r\n"
+        #expect(try source.encode(edited) == Data(expected.utf8))
+    }
+
+    @Test func identicalLinesAroundAnEditKeepTheirOwnEndings() throws {
+        let endings = (0..<1_000).map { $0.isMultiple(of: 2) || $0.isMultiple(of: 7) ? "\r\n" : "\n" }
+        let source = SourceText(data: Data(endings.map { "same" + $0 }.joined().utf8))
+        var edited = Array(repeating: "same\n", count: 1_000)
+        edited[500] = "other\n"
+        var expected = endings.map { "same" + $0 }
+        expected[500] = "other\r\n"
+        #expect(try source.encode(edited.joined()) == Data(expected.joined().utf8))
+    }
+
     @Test func newLinesUseTheMostCommonEnding() throws {
         let source = SourceText(data: Data("a\r\nb\r\nc\nd".utf8))
         #expect(try source.encode("a\nb\nc\nd\ne") == Data("a\r\nb\r\nc\nd\r\ne".utf8))

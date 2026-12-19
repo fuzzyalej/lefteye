@@ -9,8 +9,14 @@ struct TopAnchor {
 
     init?(at top: CGFloat, in layoutManager: NSTextLayoutManager, storage: NSTextContentStorage, laysOutEverything: Bool) {
         let width = layoutManager.textContainer?.size.width ?? 0
-        layoutManager.ensureLayout(for: CGRect(x: 0, y: 0, width: width, height: top + 1))
-        guard let fragment = layoutManager.textLayoutFragment(for: CGPoint(x: width / 2, y: top)) else { return nil }
+        let found: NSTextLayoutFragment?
+        if laysOutEverything {
+            layoutManager.ensureLayout(for: CGRect(x: 0, y: 0, width: width, height: top + 1))
+            found = layoutManager.textLayoutFragment(for: CGPoint(x: width / 2, y: top))
+        } else {
+            found = Self.laidOutFragment(at: top, in: layoutManager)
+        }
+        guard let fragment = found else { return nil }
         let frame = fragment.layoutFragmentFrame
         let start = storage.offset(from: storage.documentRange.location, to: fragment.rangeInElement.location)
         self.laysOutEverything = laysOutEverything
@@ -26,16 +32,28 @@ struct TopAnchor {
         share = lead < 0 ? nil : lead / max(1, bounds.height)
     }
 
+    private static func laidOutFragment(at top: CGFloat, in layoutManager: NSTextLayoutManager) -> NSTextLayoutFragment? {
+        guard let viewport = layoutManager.textViewportLayoutController.viewportRange else { return nil }
+        var found: NSTextLayoutFragment?
+        layoutManager.enumerateTextLayoutFragments(from: viewport.location) { fragment in
+            guard fragment.rangeInElement.location.compare(viewport.endLocation) == .orderedAscending else { return false }
+            found = fragment
+            return fragment.layoutFragmentFrame.maxY <= top
+        }
+        return found
+    }
+
+    var range: NSRange { NSRange(location: offset, length: 0) }
+
     func position(in layoutManager: NSTextLayoutManager, storage: NSTextContentStorage) -> CGFloat? {
         let documentStart = storage.documentRange.location
         guard let location = storage.location(documentStart, offsetBy: offset) else { return nil }
         if laysOutEverything {
             layoutManager.ensureLayout(for: NSTextRange(location: documentStart, end: location) ?? storage.documentRange)
-        } else {
-            layoutManager.textViewportLayoutController.relocateViewport(to: location)
-            layoutManager.ensureLayout(for: NSTextRange(location: location))
         }
-        guard let fragment = layoutManager.textLayoutFragment(for: location) else { return nil }
+        guard let fragment = layoutManager.textLayoutFragment(for: location), laysOutEverything || fragment.state == .layoutAvailable else {
+            return nil
+        }
         let frame = fragment.layoutFragmentFrame
         let inner = offset - storage.offset(from: documentStart, to: fragment.rangeInElement.location)
         let lines = fragment.textLineFragments

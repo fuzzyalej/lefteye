@@ -92,6 +92,11 @@ struct SourceBuffer: Sendable {
         count = text.utf16.count
     }
 
+    mutating func append(_ more: String) {
+        text += more
+        count += more.utf16.count
+    }
+
     subscript(range: Range<Int>) -> String {
         var position = Position()
         let start = index(range.lowerBound, after: &position)

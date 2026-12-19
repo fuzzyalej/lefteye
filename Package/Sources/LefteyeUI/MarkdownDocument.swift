@@ -33,7 +33,7 @@ public final class MarkdownDocument: NSDocument {
         MainActor.assumeIsolated {
             self.source = source
             if let page { return page.textView.replaceSource(with: source.text) }
-            model = PageModel(source: source.text)
+            model = PageModel(opening: source.text)
         }
     }
 
@@ -41,7 +41,7 @@ public final class MarkdownDocument: NSDocument {
         try MainActor.assumeIsolated {
             page?.textView.endTyping()
             do {
-                return try source.encode(model.source)
+                return try source.encode(model.wholeSource, changes: model.changes)
             } catch {
                 throw NotRepresentableText(document: self)
             }
@@ -50,6 +50,10 @@ public final class MarkdownDocument: NSDocument {
 
     func convertToUTF8() {
         source = source.convertedToUTF8()
+    }
+
+    public override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        item.action == #selector(NSDocument.printDocument(_:)) ? false : super.validateUserInterfaceItem(item)
     }
 
     public override func makeWindowControllers() {
@@ -120,7 +124,10 @@ final class PageWindowController: NSWindowController, NSWindowDelegate {
 
     func windowDidEndLiveResize(_ notification: Notification) { rememberFrame() }
     func windowDidMove(_ notification: Notification) { rememberFrame() }
-    func windowWillClose(_ notification: Notification) { rememberFrame() }
+    func windowWillClose(_ notification: Notification) {
+        rememberFrame()
+        (contentViewController as? PageViewController)?.close()
+    }
 
     private func rememberFrame() {
         window?.saveFrame(usingName: Self.frameName)

@@ -17,10 +17,7 @@ struct FindTimingTests {
         defer { session.finish() }
         let finder = session.finder
         let textView = session.page.textView
-        if !textView.canSettleHeight {
-            textView.distantLayout.laidOut = 0..<session.page.storage.length
-            textView.forgetDistantLayout()
-        }
+        if !textView.canSettleHeight { textView.forgetAllDistantLayout() }
 
         var start = DispatchTime.now().uptimeNanoseconds
         _ = finder.string

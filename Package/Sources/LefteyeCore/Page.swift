@@ -49,7 +49,7 @@ struct Page: Sendable {
                 reusing: blocks[region.blocks], definitions: definitions)
             return EditResult(changes: update(region.blocks, with: updated, growth: step.growth, cursor: cursor), inverse: step.inverse)
         }
-        guard step.edits.count == 1 || step.oldRange.count <= PageRegion.maximumLength else {
+        guard step.edits.count == 1 || step.edits.count <= PageRegion.mostKeptEdits && step.oldRange.count <= PageRegion.maximumLength else {
             self.cursor = cursor
             return EditResult(changes: adopt(reparsed()), inverse: step.inverse)
         }
@@ -57,6 +57,19 @@ struct Page: Sendable {
         let active = cursor.flatMap { cursor in kept.blocks.firstIndex { $0.range.lowerBound <= cursor && cursor <= $0.range.upperBound } }
         let updated = kept.blocks.enumerated().map { render($1, buffer[$1.range], isActive: $0 == active) }
         return EditResult(changes: update(kept.replaced, with: updated, growth: step.growth, cursor: cursor), inverse: step.inverse)
+    }
+
+    mutating func append(_ part: LoadedPart) -> [PageChange] {
+        let growth = buffer.count - part.start
+        buffer.append(part.text)
+        let added = part.blocks.map { block in
+            var block = block
+            block.move(to: block.block.range.lowerBound + growth)
+            return block
+        }
+        let index = blocks.count
+        blocks += added
+        return added.isEmpty ? [] : [PageChange(replaced: index..<index, blocks: added)]
     }
 
     private func clamp(_ offset: Int) -> Int {
@@ -177,14 +190,16 @@ extension Page {
         let added = start..<(updated.count - end)
         var changes: [PageChange] = []
         if replaced.count == added.count {
+            var runs: [Range<Int>] = []
             for position in added where !isUnchanged(range.lowerBound + position, position) {
-                let index = range.lowerBound + position
-                if let last = changes.last, last.replaced.upperBound == index {
-                    let replaced = last.replaced.lowerBound..<(index + 1)
-                    changes[changes.count - 1] = PageChange(replaced: replaced, blocks: last.blocks + [updated[position]])
+                if let last = runs.last, last.upperBound == position {
+                    runs[runs.count - 1] = last.lowerBound..<(position + 1)
                 } else {
-                    changes.append(PageChange(replaced: index..<(index + 1), blocks: [updated[position]]))
+                    runs.append(position..<(position + 1))
                 }
+            }
+            changes = runs.map { run in
+                PageChange(replaced: (range.lowerBound + run.lowerBound)..<(range.lowerBound + run.upperBound), blocks: Array(updated[run]))
             }
         } else {
             changes = [PageChange(replaced: replaced, blocks: Array(updated[added]))]

@@ -1,5 +1,6 @@
 struct PageRegion {
     static let maximumLength = 64 * 1024
+    static let mostKeptEdits = 256
 
     let blocks: Range<Int>
     let source: Range<Int>

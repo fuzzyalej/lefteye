@@ -5,17 +5,18 @@ public protocol ImageLoader: Sendable {
     func data(from url: URL) async throws -> Data
 }
 
-struct WebImageLoader: ImageLoader {
+final class WebImageLoader: ImageLoader {
+    static let shared = WebImageLoader()
     static let largestFile = 100_000_000
     static let userAgent = "Mozilla/5.0"
     private static let secondsPerRequest: TimeInterval = 30
     private static let secondsPerImage: TimeInterval = 120
     private static let defaultPorts = [80: 443]
 
-    private let session: URLSession
+    let session: URLSession
     private let largestFile: Int
 
-    init(configuration: URLSessionConfiguration = .ephemeral, largestFile: Int = Self.largestFile) {
+    init(configuration: URLSessionConfiguration = .ephemeral, largestFile: Int = WebImageLoader.largestFile) {
         configuration.httpShouldSetCookies = false
         configuration.httpCookieAcceptPolicy = .never
         configuration.urlCache = nil
@@ -24,6 +25,10 @@ struct WebImageLoader: ImageLoader {
         configuration.httpAdditionalHeaders = ["User-Agent": Self.userAgent, "Accept-Language": "", "Accept": "image/*"]
         session = URLSession(configuration: configuration)
         self.largestFile = largestFile
+    }
+
+    deinit {
+        session.invalidateAndCancel()
     }
 
     static func request(for url: URL) -> URLRequest {

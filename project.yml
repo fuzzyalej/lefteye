@@ -67,9 +67,14 @@ targets:
       - path: AppTests
       - path: App/Settings.swift
       - path: App/SettingsWindow.swift
+      - path: App/MainMenu.swift
+      - path: App/AppDelegate.swift
+      - path: App/TerminalCommandInstaller.swift
     dependencies:
       - package: Lefteye
         product: LefteyeUI
+      - package: Lefteye
+        product: LefteyeCommand
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.lefteye.LefteyeTests

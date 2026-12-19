@@ -280,10 +280,11 @@ import Testing
         #expect(problem(replaying: changes, on: old, gives: model) == nil)
     }
 
-    @Test func staleReparseIsDropped() async {
+    @Test(arguments: [false, true]) func staleReparseIsDropped(parseEndsBeforeTheEdit: Bool) async {
         let model = PageModel(source: try! Fixture.text("commonmark-spec"))
         _ = model.apply([SourceEdit(range: 0..<0, replacement: "```\n")], cursor: 3)
         let stale = model.startParse()
+        if parseEndsBeforeTheEdit { #expect(await stale.task.value != nil) }
         _ = model.apply([SourceEdit(range: 0..<4, replacement: "x")], cursor: 1)
         let blocks = model.blocks
         #expect(await model.finish(stale) == [])

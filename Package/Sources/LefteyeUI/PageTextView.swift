@@ -48,6 +48,8 @@ final class PageTextView: NSTextView {
         autoresizingMask = [.width]
         drawsBackground = true
         maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        page.visibleRange = { [weak self] in self?.viewportStorageRange }
+        page.onUnstyledBlocks = { [weak self] in self?.startRestyling() }
         useTheme()
     }
 
@@ -94,7 +96,7 @@ final class PageTextView: NSTextView {
         settleHeight()
     }
 
-    var canSettleHeight: Bool { (page.storage.textStorage?.length ?? 0) <= Self.longestSettledText }
+    var canSettleHeight: Bool { !model.isLoading && (page.storage.textStorage?.length ?? 0) <= Self.longestSettledText }
 
     func settleHeight() {
         guard canSettleHeight else { return }

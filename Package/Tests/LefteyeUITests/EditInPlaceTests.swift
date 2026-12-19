@@ -306,11 +306,10 @@ import Testing
         let before = page.screenTop(ofBlockAt: anchor)
         let below = page.location(of: "Paragraph 2100 ")
         #expect(page.layoutState(at: below) == .layoutAvailable)
-        view.distantLayout.laidOut = 0..<page.storage.length
-        view.forgetDistantLayout()
+        view.forgetAllDistantLayout()
         #expect(page.layoutState(at: below) != .layoutAvailable)
         #expect(page.layoutState(at: anchor) == .layoutAvailable)
-        let laidOut = try #require(view.distantLayout.laidOut)
+        let laidOut = view.distantLayout.laidOut
         #expect(laidOut.contains(anchor))
         #expect(laidOut.count < 3 * PageTextView.laidOutReach)
         #expect(abs(page.screenTop(ofBlockAt: anchor) - before) < 1)
@@ -323,7 +322,7 @@ import Testing
         page.open.scrollView.reflectScrolledClipView(clip)
         page.open.layoutManager.textViewportLayoutController.layoutViewport()
         #expect(page.layoutState(at: below) == .layoutAvailable)
-        view.distantLayout.laidOut = 0..<page.storage.length
+        view.distantLayout.laidOut = IndexSet(integersIn: 0..<page.storage.length)
         view.distantLayout.isTooFar = true
         let top = page.screenTop(ofBlockAt: anchor)
         page.type("y")

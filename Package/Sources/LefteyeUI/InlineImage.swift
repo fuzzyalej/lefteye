@@ -29,7 +29,9 @@ final class InlineImage: NSTextAttachment {
 
     let key: Key
     private let look: Look
-    private let store: ImageStore
+    private weak let store: ImageStore?
+
+    private var imageState: ImageState { store?.state(of: source) ?? .missing }
 
     var source: String { key.source }
     private var lineHeight: CGFloat { key.text.lineHeight }
@@ -54,7 +56,7 @@ final class InlineImage: NSTextAttachment {
 
     func size(inWidth width: CGFloat) -> CGSize {
         let width = max(1, width)
-        let state = store.state(of: source)
+        let state = imageState
         guard case .ready(let header) = state else {
             let label = label(for: state).size().width + look.iconSize + 3 * look.padding
             return CGSize(width: min(label, width * key.labelShare).rounded(.up), height: labelHeight)
@@ -83,15 +85,18 @@ final class InlineImage: NSTextAttachment {
     ) -> NSImage? { nil }
 
     func drawBackground(in frame: CGRect, _ context: CGContext) {
-        guard !store.state(of: source).isReady else { return }
+        guard !imageState.isReady else { return }
         look.panel.draw(on: Canvas(context: context, origin: frame.origin, columnWidth: frame.width, height: frame.height))
     }
 
     func draw(in frame: CGRect, _ context: CGContext) {
-        let state = store.state(of: source)
-        guard !state.isReady else { return store.draw(
+        let state = imageState
+        guard !state.isReady else {
+            store?.draw(
                 source, in: frame, radius: 0, placeholder: look.panel.fill ?? .clear, backdrop: look.backdrop, backdropRadius: look.backdropRadius,
-                context) }
+                context)
+            return
+        }
         let canvas = Canvas(context: context, origin: frame.origin, columnWidth: frame.width, height: frame.height)
         Icon(
             symbol: state.symbol, size: look.iconSize, pointSize: look.iconSize, weight: .regular, color: look.iconColor,
@@ -106,7 +111,7 @@ final class InlineImage: NSTextAttachment {
         if case .remote = state { look.waiting } else { look.missing }
     }
 
-    var isClickable: Bool { store.state(of: source).isClickable }
+    var isClickable: Bool { imageState.isClickable }
 }
 
 struct RunMetrics {

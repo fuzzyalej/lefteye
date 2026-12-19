@@ -85,6 +85,7 @@ import Testing
     @Test(arguments: ImageDimming.allCases, ["plain", "lamp"]) func dimmingFollowsItsChoice(choice: ImageDimming, themeID: String) async throws {
         let theme = try #require(Theme.named(themeID))
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("solid.png", width: 300, height: 150)
         let page = OpenPage("![a](solid.png)", theme: theme, folder: folder.url)
         page.controller.options = options(page) { $0.imageDimming = choice }
@@ -104,6 +105,7 @@ import Testing
 
     @Test func changingTheDimmingRedrawsAnOpenPage() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("solid.png", width: 300, height: 150)
         let page = OpenPage("![a](solid.png)", folder: folder.url)
         page.window.appearance = NSAppearance(named: .darkAqua)

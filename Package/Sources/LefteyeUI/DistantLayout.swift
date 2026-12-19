@@ -2,12 +2,17 @@ import AppKit
 
 extension PageTextView {
     static let laidOutReach = 20_000
+    static let loadedBeforeForgetting = 400_000
 
     func noteLaidOut(_ viewport: NSTextRange?) {
-        guard !canSettleHeight, let range = offsets(of: viewport) else { return }
-        let laidOut = distantLayout.laidOut.map { min($0.lowerBound, range.lowerBound)..<max($0.upperBound, range.upperBound) } ?? range
-        distantLayout.laidOut = laidOut
-        if !distantRanges(around: range, laidOut: laidOut, reach: 2 * Self.laidOutReach).isEmpty { distantLayout.isTooFar = true }
+        guard !canSettleHeight, !distantLayout.isForgetting, let range = offsets(of: viewport) else { return }
+        distantLayout.laidOut.insert(integersIn: range)
+        guard !distantLayout.isTooFar, distantCount(around: range) > 2 * Self.laidOutReach else { return }
+        distantLayout.isTooFar = true
+        Task { @MainActor [weak self] in
+            guard let self, distantLayout.isTooFar else { return }
+            forgetDistantLayout(onlyTracked: true)
+        }
     }
 
     func forgetDistantLayoutBeforeEditing() {
@@ -15,33 +20,64 @@ extension PageTextView {
         forgetDistantLayout()
     }
 
-    func forgetDistantLayout() {
+    func forgetAllDistantLayout() {
+        guard let length = page.storage.textStorage?.length else { return }
+        distantLayout.laidOut = IndexSet(integersIn: 0..<length)
+        forgetDistantLayout()
+    }
+
+    func forgetDistantLayout(onlyTracked: Bool = false) {
         distantLayout.isTooFar = false
         guard !canSettleHeight, !hasMarkedText(), let layoutManager = textLayoutManager, let text = page.storage.textStorage,
-            let laidOut = distantLayout.laidOut,
             let viewport = offsets(of: layoutManager.textViewportLayoutController.viewportRange)
         else { return }
-        let distant = distantRanges(around: viewport, laidOut: laidOut, reach: Self.laidOutReach)
+        let kept = kept(around: viewport)
+        var distant = distantLayout.laidOut
+        if !onlyTracked { distant.insert(integersIn: kept.upperBound..<text.length) }
+        distant.remove(integersIn: kept)
         guard !distant.isEmpty else { return }
         let anchor = viewport.lowerBound
         let top = blockTop(atLocation: anchor)
-        page.storage.performEditingTransaction {
-            for range in distant { text.edited(.editedAttributes, range: NSRange(range), changeInLength: 0) }
-        }
-        distantLayout.laidOut = max(0, viewport.lowerBound - Self.laidOutReach)..<min(text.length, viewport.upperBound + Self.laidOutReach)
+        distantLayout.isForgetting = true
+        defer { distantLayout.isForgetting = false }
+        for range in distant.rangeView { dropCachedText(in: NSRange(range)) }
+        distantLayout.laidOut = IndexSet(integersIn: kept)
         layoutManager.textViewportLayoutController.layoutViewport()
         if let top { keep(top, ofBlockAt: anchor) }
-        distantLayout.isTooFar = false
     }
 
-    private func distantRanges(around viewport: Range<Int>, laidOut: Range<Int>, reach: Int) -> [Range<Int>] {
+    func forgetLoaded(since start: Int) {
+        guard let manager = textLayoutManager, let text = page.storage.textStorage else { return }
+        distantLayout.loaded += text.length - start
+        guard distantLayout.loaded >= Self.loadedBeforeForgetting,
+            let viewport = offsets(of: manager.textViewportLayoutController.viewportRange)
+        else { return }
+        distantLayout.loaded = 0
+        let end = kept(around: viewport).upperBound
+        guard end < text.length else { return }
+        dropCachedText(in: NSRange(end..<text.length))
+    }
+
+    func forgetLayoutAfterLoading() {
+        distantLayout.loaded = 0
+        forgetAllDistantLayout()
+    }
+
+    private func dropCachedText(in range: NSRange) {
+        guard let text = page.storage.textStorage else { return }
+        page.storage.performEditingTransaction {
+            page.storage.processEditing(for: text, edited: .editedAttributes, range: range, changeInLength: 0, invalidatedRange: range)
+        }
+    }
+
+    private func kept(around viewport: Range<Int>) -> Range<Int> {
         let length = page.storage.textStorage?.length ?? 0
-        let keptStart = max(0, viewport.lowerBound - reach)
-        let keptEnd = min(length, viewport.upperBound + reach)
-        var ranges: [Range<Int>] = []
-        if laidOut.lowerBound < keptStart { ranges.append(0..<keptStart) }
-        if min(laidOut.upperBound, length) > keptEnd { ranges.append(keptEnd..<length) }
-        return ranges
+        return max(0, viewport.lowerBound - Self.laidOutReach)..<min(length, viewport.upperBound + Self.laidOutReach)
+    }
+
+    private func distantCount(around viewport: Range<Int>) -> Int {
+        let kept = kept(around: viewport)
+        return distantLayout.laidOut.count - distantLayout.laidOut.count(in: kept)
     }
 
     private func offsets(of range: NSTextRange?) -> Range<Int>? {
@@ -55,6 +91,8 @@ extension PageTextView {
 }
 
 struct DistantLayout {
-    var laidOut: Range<Int>?
+    var laidOut = IndexSet()
     var isTooFar = false
+    var loaded = 0
+    var isForgetting = false
 }

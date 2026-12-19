@@ -4,11 +4,12 @@ import LefteyeUI
 @MainActor
 enum MainMenu {
     private static let recentDocuments = RecentDocumentsMenu()
+    private static let help = HelpLink()
     static let terminalCommand = TerminalCommandInstaller()
 
     static func make() -> NSMenu {
         let menu = NSMenu()
-        for submenu in [appMenu(), fileMenu(), editMenu(), WritingMenu.make(), viewMenu(), windowMenu()] {
+        for submenu in [appMenu(), fileMenu(), editMenu(), WritingMenu.make(), viewMenu(), windowMenu(), helpMenu()] {
             let item = NSMenuItem(title: submenu.title, action: nil, keyEquivalent: "")
             item.submenu = submenu
             menu.addItem(item)
@@ -42,6 +43,7 @@ enum MainMenu {
 
     private static func fileMenu() -> NSMenu {
         let menu = NSMenu(title: "File")
+        menu.addItem(withTitle: "New", action: #selector(NSDocumentController.newDocument(_:)), keyEquivalent: "n")
         menu.addItem(withTitle: "Open…", action: #selector(NSDocumentController.openDocument(_:)), keyEquivalent: "o")
         menu.addItem(withTitle: recentDocuments.menu.title, action: nil, keyEquivalent: "").submenu = recentDocuments.menu
         menu.addItem(.separator())
@@ -108,6 +110,14 @@ enum MainMenu {
         menu.addItem(.separator())
         menu.addItem(withTitle: "Bring All to Front", action: #selector(NSApplication.arrangeInFront), keyEquivalent: "")
         NSApplication.shared.windowsMenu = menu
+        return menu
+    }
+
+    private static func helpMenu() -> NSMenu {
+        let menu = NSMenu(title: "Help")
+        let item = menu.addItem(withTitle: "Lefteye Help", action: #selector(HelpLink.showLefteyeHelp(_:)), keyEquivalent: "?")
+        item.target = help
+        NSApplication.shared.helpMenu = menu
         return menu
     }
 }

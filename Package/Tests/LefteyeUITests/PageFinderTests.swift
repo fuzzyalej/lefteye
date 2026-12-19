@@ -8,12 +8,13 @@ import Testing
 final class FindSession {
     let page: EditingPage
     private let saved: [[NSPasteboard.PasteboardType: Data]]
+    private let findPasteboard = NSPasteboard.withUniqueName()
 
     var finder: PageFinder { page.textView.finder! }
     var textFinder: NSTextFinder { finder.textFinder }
     var source: String { page.source }
 
-    init(_ source: String, height: CGFloat = 900, wholeWord: Bool = false, ignoresCase: Bool = true) {
+    init(_ source: String, height: CGFloat = 900, wholeWord: Bool = false, ignoresCase: Bool = true, staged: Bool = false) {
         let pasteboard = NSPasteboard(name: .find)
         saved = (pasteboard.pasteboardItems ?? []).map { item in
             var data: [NSPasteboard.PasteboardType: Data] = [:]
@@ -21,7 +22,8 @@ final class FindSession {
             return data
         }
         pasteboard.clearContents()
-        page = EditingPage(source, height: height)
+        page = EditingPage(source, height: height, staged: staged)
+        page.textView.finder?.findPasteboard = findPasteboard
         page.textView.editing.reparseDelay = .seconds(3_600)
         finder.perform(.showFindInterface)
         if wholeWord { choose("Full Word") }
@@ -45,6 +47,7 @@ final class FindSession {
         restoreOptions()
         if textFinder.findBarContainer?.isFindBarVisible == true { finder.perform(.hideFindInterface) }
         page.finish()
+        findPasteboard.releaseGlobally()
         let pasteboard = NSPasteboard(name: .find)
         pasteboard.clearContents()
         let items = saved.map { data in

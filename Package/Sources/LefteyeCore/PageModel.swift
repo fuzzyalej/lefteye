@@ -2,6 +2,8 @@
     private(set) var page: Page
     private var version = 0
     private var latestParse: Parse?
+    var unloaded: Unloaded?
+    public internal(set) var loadedLinkDefinitions = false
 
     struct Parse {
         let task: Task<Page?, Never>
@@ -13,9 +15,18 @@
     public var activeIndex: Int? { page.activeIndex }
     public var cursor: Int? { page.cursor }
     public var editCount: Int { version }
+    public private(set) var changes = SourceChanges()
 
     public init(source: String) {
         page = Page(source)
+    }
+
+    func restart(with page: Page) {
+        latestParse?.task.cancel()
+        latestParse = nil
+        version += 1
+        self.page = page
+        changes = SourceChanges()
     }
 
     public func activate(at sourceOffset: Int?) -> [PageChange] {
@@ -24,12 +35,21 @@
 
     public func apply(_ edits: [SourceEdit], cursor: Int?) -> EditResult {
         version += edits.isEmpty ? 0 : 1
-        return page.apply(edits, cursor: cursor)
+        let result = page.apply(edits, cursor: cursor)
+        changes.record(result.inverse)
+        return result
     }
 
     public func restore(_ inverse: [SourceEdit], cursor: Int?) -> EditResult {
         version += inverse.isEmpty ? 0 : 1
-        return page.apply(inverse, cursor: cursor, keepingLineEndings: true)
+        let result = page.apply(inverse, cursor: cursor, keepingLineEndings: true)
+        changes.record(result.inverse)
+        return result
+    }
+
+    func appendPart(_ part: LoadedPart) -> [PageChange] {
+        version += 1
+        return page.append(part)
     }
 
     public func reparse(beforeAdopting prepare: () -> Void = {}) async -> [PageChange] {

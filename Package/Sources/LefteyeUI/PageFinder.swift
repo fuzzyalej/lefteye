@@ -53,6 +53,7 @@ final class PageFinder: NSObject, @preconcurrency NSTextFinderClient {
     private var page: AttributedPage { textView.page }
 
     func perform(_ action: NSTextFinder.Action) {
+        textView.completeLoading()
         chooseScope()
         textFinder.performAction(action)
         if action == .showFindInterface || action == .showReplaceInterface { observeSearchField() }

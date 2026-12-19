@@ -78,6 +78,8 @@ final class ImageStore: Sendable {
         var dimming: CGFloat = 0
         var loadsWebImages = false
         var onChange: (@MainActor @Sendable (ImageChange) -> Void)?
+        var downloadTasks: [Int: Task<Void, Never>] = [:]
+        var isClosed = false
     }
 
     static let mostPictureBytes = 256 * 1024 * 1024
@@ -93,12 +95,12 @@ final class ImageStore: Sendable {
     }()
 
     let folder: URL?
-    private let loader: any ImageLoader
+    let loader: any ImageLoader
     private let budget: Int
-    private let downloads: URL
+    let downloads: URL
     private let contents = Mutex(Contents())
 
-    init(folder: URL?, loader: any ImageLoader = WebImageLoader(), budget: Int = mostPictureBytes) {
+    init(folder: URL?, loader: any ImageLoader = WebImageLoader.shared, budget: Int = mostPictureBytes) {
         self.folder = folder
         self.loader = loader
         self.budget = budget
@@ -106,6 +108,19 @@ final class ImageStore: Sendable {
     }
 
     deinit {
+        try? FileManager.default.removeItem(at: downloads)
+    }
+
+    func close() {
+        let tasks = contents.withLock { contents in
+            contents.isClosed = true
+            contents.onChange = nil
+            contents.entries = [:]
+            contents.pictures = [:]
+            defer { contents.downloadTasks = [:] }
+            return Array(contents.downloadTasks.values)
+        }
+        for task in tasks { task.cancel() }
         try? FileManager.default.removeItem(at: downloads)
     }
 
@@ -194,25 +209,29 @@ final class ImageStore: Sendable {
 extension ImageStore {
     func load(_ sources: some Sequence<String>) {
         for source in sources {
-            let request = contents.withLock { contents -> (URL, URL)? in
-                guard let entry = contents.entries[source], case .remote(let host, _) = entry.state, entry.state.isClickable,
+            let request = contents.withLock { contents -> (URL, URL, Int)? in
+                guard !contents.isClosed, let entry = contents.entries[source], case .remote(let host, _) = entry.state, entry.state.isClickable,
                     let url = entry.url
                 else { return nil }
                 contents.entries[source]?.state = .remote(host: host, .loading)
                 contents.pendingCount += 1
                 contents.downloadCount += 1
-                return (url, downloads.appendingPathComponent(Self.downloadName(contents.downloadCount, for: url)))
+                return (url, downloads.appendingPathComponent(Self.downloadName(contents.downloadCount, for: url)), contents.downloadCount)
             }
-            guard let (url, target) = request else { continue }
+            guard let (url, target, number) = request else { continue }
             report(ImageChange(source: source, changesSize: true))
-            Task.detached { [self] in
+            let task = Task.detached { [self] in
                 let saved = await save(url, to: target)
                 let header = saved.flatMap { ImageFile($0) }?.header
                 contents.withLock { contents in
+                    contents.downloadTasks[number] = nil
                     contents.entries[source]?.origin = saved.map { .downloaded($0) } ?? .none
                     contents.entries[source]?.state = header.map { .ready($0) } ?? .remote(host: url.host() ?? "", .failed)
                 }
                 finish(ImageChange(source: source, changesSize: true))
+            }
+            contents.withLock { contents in
+                if contents.isClosed { task.cancel() } else { contents.downloadTasks[number] = task }
             }
         }
     }
@@ -227,7 +246,10 @@ extension ImageStore {
     }
 
     private func save(_ url: URL, to target: URL) async -> URL? {
-        guard let data = try? await loader.data(from: url) else { return nil }
+        guard let data = try? await loader.data(from: url), !Task.isCancelled else { return nil }
+        defer {
+            if contents.withLock({ $0.isClosed }) { try? FileManager.default.removeItem(at: downloads) }
+        }
         do {
             try FileManager.default.createDirectory(at: downloads, withIntermediateDirectories: true)
             try data.write(to: target)
@@ -319,14 +341,14 @@ extension ImageStore {
     private func report(_ change: ImageChange) {
         Task { @MainActor [self] in
             contents.withLock { $0.hasChanged = true }
-            onChange?(change)
+            autoreleasepool { onChange?(change) }
         }
     }
 
     private func finish(_ change: ImageChange) {
         Task { @MainActor [self] in
             contents.withLock { $0.hasChanged = true }
-            onChange?(change)
+            autoreleasepool { onChange?(change) }
             let waiters = contents.withLock { contents in
                 contents.pendingCount -= 1
                 guard contents.pendingCount == 0 else { return [CheckedContinuation<Void, Never>]() }

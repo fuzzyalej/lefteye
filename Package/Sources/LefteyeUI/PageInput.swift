@@ -179,11 +179,18 @@ extension PageTextView {
         return styled
     }
 
+    override func selectAll(_ sender: Any?) {
+        completeLoading()
+        super.selectAll(sender)
+    }
+
     override func copy(_ sender: Any?) {
+        completeLoadingForSelection()
         _ = writeSelection(to: pasteboard, types: writablePasteboardTypes)
     }
 
     override func cut(_ sender: Any?) {
+        completeLoadingForSelection()
         let range = selectedRange()
         guard range.length > 0, writeSelection(to: pasteboard, types: writablePasteboardTypes) else { return }
         endTyping()

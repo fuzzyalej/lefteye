@@ -27,6 +27,8 @@ struct EditingState {
     var composition: Composition?
     var isMarking = false
     var reparse: Task<Void, Never>?
+    var loading: Task<Void, Never>?
+    var restyling: Task<Void, Never>?
     var reparseDelay = Duration.milliseconds(50)
     var unparsed: Range<Int>?
     var editCount = 0
@@ -112,21 +114,41 @@ extension PageTextView {
     }
 
     func prepareForRestyle() {
-        if hasMarkedText() {
-            inputContext?.discardMarkedText()
-            unmarkText()
-        }
+        discardComposition()
         distantLayout = DistantLayout()
     }
 
+    func discardComposition() {
+        guard hasMarkedText() else { return }
+        inputContext?.discardMarkedText()
+        unmarkText()
+        editing.composition = nil
+    }
+
     func replaceSource(with text: String) {
+        stopLoading()
+        stopRestyling()
+        discardComposition()
         endTyping()
         editing.reparse?.cancel()
+        editing.reparse = nil
         editing.unparsed = nil
-        let result = commit([SourceEdit(range: 0..<model.source.utf16.count, replacement: text)], cursor: nil)
-        show(result.changes, around: nil)
-        select(source: 0..<0)
+        editing.editCount += 1
+        editing.typesBelowText = false
+        editing.skippedRanges = []
+        distantLayout = DistantLayout()
+        model.reopen(text)
+        editing.syncDepth += 1
+        page.reload()
+        setSelectedRange(NSRange(location: 0, length: 0))
+        editing.syncDepth -= 1
+        scroll(.zero)
+        settleHeight()
+        redrawBackground()
+        finder?.pageDidChange()
         editUndoManager?.removeAllActions()
+        startLoading()
+        if finder?.textFinder.findBarContainer?.isFindBarVisible == true { completeLoading() }
     }
 }
 

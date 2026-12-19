@@ -1,14 +1,16 @@
 import AppKit
 import LefteyeCore
 import Testing
+import os
 
 @testable import LefteyeUI
 
 @MainActor
-struct OpenPage {
+final class OpenPage {
     let model: PageModel
     let controller: PageViewController
     let window: NSWindow
+    private let closer: PageCloser
 
     var scrollView: NSScrollView { controller.scrollView }
     var images: ImageStore { controller.page.images }
@@ -25,17 +27,22 @@ struct OpenPage {
 
     init(
         _ source: String, width: CGFloat? = nil, height: CGFloat = 900, theme: Theme = .plain, folder: URL? = nil,
-        loader: (any ImageLoader)? = nil, imageBudget: Int = ImageStore.mostPictureBytes
+        loader: (any ImageLoader)? = nil, imageBudget: Int = ImageStore.mostPictureBytes, staged: Bool = false
     ) {
         _ = NSApplication.shared
-        model = PageModel(source: source)
+        model = staged ? PageModel(opening: source) : PageModel(source: source)
         let images = ImageStore(folder: folder, loader: loader ?? NoLoader(), budget: imageBudget)
         controller = PageViewController(model: model, theme: theme, baseURL: folder, images: images)
         window = PageWindowController.makeWindow(for: controller)
         window.appearance = NSAppearance(named: .aqua)
         window.setContentSize(NSSize(width: width ?? controller.standardSize.width, height: height))
         window.layoutIfNeeded()
+        closer = PageCloser(controller: controller, window: window)
         layOut()
+    }
+
+    deinit {
+        closer.close()
     }
 
     func layOut() {
@@ -127,6 +134,24 @@ struct OpenPage {
     }
 }
 
+final class PageCloser: @unchecked Sendable {
+    private let controller: PageViewController
+    private let window: NSWindow
+
+    @MainActor init(controller: PageViewController, window: NSWindow) {
+        self.controller = controller
+        self.window = window
+    }
+
+    func close() {
+        guard Thread.isMainThread else { return DispatchQueue.main.async { self.close() } }
+        MainActor.assumeIsolated {
+            window.close()
+            controller.close()
+        }
+    }
+}
+
 struct NoLoader: ImageLoader {
     func data(from url: URL) async throws -> Data {
         Issue.record("A request for \(url)")
@@ -163,9 +188,17 @@ final class Watchdog: Sendable {
     private let timer: DispatchSourceTimer
 
     init(seconds: Int, _ message: String) {
+        let silence = OSAllocatedUnfairLock(initialState: 0)
         timer = DispatchSource.makeTimerSource(queue: .global())
-        timer.schedule(deadline: .now() + .seconds(seconds))
-        timer.setEventHandler { fatalError("Watchdog: \(message) took more than \(seconds) seconds") }
+        timer.schedule(deadline: .now() + .seconds(1), repeating: .seconds(1))
+        timer.setEventHandler {
+            let stalled = silence.withLock { seconds in
+                seconds += 1
+                return seconds
+            }
+            if stalled > seconds { fatalError("Watchdog: \(message) blocked the main thread for more than \(seconds) seconds") }
+            DispatchQueue.main.async { silence.withLock { $0 = 0 } }
+        }
         timer.resume()
     }
 

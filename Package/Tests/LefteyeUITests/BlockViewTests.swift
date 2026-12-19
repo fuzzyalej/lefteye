@@ -72,6 +72,7 @@ import Testing
 
     @Test func anImageInACellKeepsTheRowOnOneBaseline() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("x.png", width: 30, height: 36)
         let page = OpenPage("| a | b |\n|---|---|\n| Logs ![img](x.png) everything | other |", folder: folder.url)
         let table = try #require(page.fragments[0].placedObject?.content as? TableContent)

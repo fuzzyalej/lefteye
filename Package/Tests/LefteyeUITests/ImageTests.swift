@@ -13,6 +13,7 @@ import UniformTypeIdentifiers
     @Test(arguments: [(2000, 1000, 680, 340), (300, 100, 300, 100)])
     func imagesShrinkToTheColumnButNeverGrow(width: Int, height: Int, shownWidth: CGFloat, shownHeight: CGFloat) throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.png", width: width, height: height)
         let page = OpenPage("![alt](a.png)\n\nend", folder: folder.url)
         let image = try #require(page.fragments[0].placedObject?.content as? ImageContent)
@@ -23,6 +24,7 @@ import UniformTypeIdentifiers
 
     @Test func fileNameDensityAndOrientationSetTheNaturalSize() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a@2x.png", width: 200, height: 100)
         try folder.write("screenshot.png", width: 200, height: 100, pointsPerInch: 144)
         try folder.write("print.png", width: 200, height: 100, pointsPerInch: 300)
@@ -36,6 +38,7 @@ import UniformTypeIdentifiers
 
     @Test func pathsResolveRelativeToTheFile() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("sub dir/my photo.png", width: 10, height: 10)
         try folder.write("100%.png", width: 10, height: 10)
         let absolute = folder.url.appendingPathComponent("sub dir/my photo.png")
@@ -56,6 +59,7 @@ import UniformTypeIdentifiers
 
     @Test func everyFormatIsShown() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         for (name, type) in [("a.png", UTType.png), ("a.jpg", .jpeg), ("a.gif", .gif), ("a.heic", .heic), ("a.tiff", .tiff)] {
             try folder.write(name, width: 40, height: 20, type: type)
         }
@@ -88,6 +92,7 @@ import UniformTypeIdentifiers
 
     @Test func aMissingFileIsFoundWhenItAppears() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         let store = ImageStore(folder: folder.url, loader: NoLoader())
         #expect(store.state(of: "late.png") == .missing)
         try folder.write("late.png", width: 20, height: 10)
@@ -115,6 +120,7 @@ import UniformTypeIdentifiers
         let watchdog = Watchdog(seconds: 300, "redrawing pictures over the budget")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
+        defer { folder.remove() }
         let png = try ImageFolder.image(width: 1200, height: 400)
         for index in 0..<3 { try png.write(to: folder.url.appendingPathComponent("p\(index)@2x.png")) }
         let budget = 4 * 1024 * 1024
@@ -132,6 +138,7 @@ import UniformTypeIdentifiers
 
     @Test func aDamagedImageBecomesAQuietBox() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.png", width: 400, height: 300)
         let file = folder.url.appendingPathComponent("a.png")
         try Data(contentsOf: file).prefix(60).write(to: file)
@@ -224,6 +231,7 @@ import UniformTypeIdentifiers
 
     @Test func imagesInALineAreAtMostOneAndAHalfLinesHigh() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("big.png", width: 600, height: 300)
         try folder.write("small.png", width: 20, height: 10)
         let page = OpenPage("a ![](big.png) b ![](small.png)\n\n[![](big.png)](x)\n\nplain", folder: folder.url)
@@ -237,6 +245,7 @@ import UniformTypeIdentifiers
 
     @Test func imagesSitWhereTextKitLeavesSpace() throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.png", width: 50, height: 20)
         let page = OpenPage("one ![](a.png)![](a.png) `code` two ![gone](b.png) end", folder: folder.url)
         let fragment = page.fragments[0]
@@ -254,6 +263,7 @@ import UniformTypeIdentifiers
 
     @Test func textDoesNotJumpWhenAnImageIsDecoded() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.png", width: 900, height: 600)
         let page = OpenPage("![alt](a.png)\n\nend", folder: folder.url)
         let before = page.frame(of: "end")
@@ -283,6 +293,7 @@ import UniformTypeIdentifiers
         let watchdog = Watchdog(seconds: 300, "decoding one image at two sizes")
         defer { watchdog.stop() }
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("blue.png", width: 400, height: 200)
         let page = OpenPage(source, folder: folder.url)
         var rounds = 0
@@ -302,6 +313,7 @@ import UniformTypeIdentifiers
 
     @Test func darkModePutsABackdropBehindTransparentImages() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         let lines = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"100\"><path d=\"M0 50H200\" stroke=\"#000\"/></svg>"
         try Data(lines.utf8).write(to: folder.url.appendingPathComponent("lines.svg"))
         try folder.write("solid.png", width: 200, height: 100)
@@ -323,6 +335,7 @@ import UniformTypeIdentifiers
 
     @Test func hugeImagesAreDecodedAtDisplaySize() async throws {
         let folder = try ImageFolder()
+        defer { folder.remove() }
         try folder.write("a.jpg", width: 12_000, height: 9_000, type: .jpeg)
         let store = ImageStore(folder: folder.url, loader: NoLoader())
         let size = try #require(store.size(of: "a.jpg"))
@@ -330,6 +343,45 @@ import UniformTypeIdentifiers
         _ = store.picture(for: "a.jpg", size: CGSize(width: 680, height: 510), scale: 2)
         await store.settle()
         #expect(store.picture(for: "a.jpg", size: CGSize(width: 680, height: 510), scale: 2)?.image.width == 1360)
+    }
+
+    @Test func closingAPageRemovesItsDownloadsAndReleasesItsImages() async throws {
+        let loader = RecordingImageLoader(["https://image.test/a.png": try ImageFolder.image(width: 40, height: 30)])
+        weak var store: ImageStore?
+        weak var controller: PageViewController?
+        var images: ImageStore? = ImageStore(folder: nil, loader: loader)
+        let downloads = try #require(images?.downloads)
+        var windowController: PageWindowController?
+        autoreleasepool {
+            guard let images else { return }
+            store = images
+            images.loadsWebImages = true
+            let page = PageViewController(
+                model: PageModel(source: "![a](https://image.test/a.png)\n\ntext"), theme: .plain, baseURL: nil, images: images)
+            controller = page
+            windowController = PageWindowController(page: page)
+            windowController?.window?.layoutIfNeeded()
+            _ = page.view.captured(pixelsPerPoint: 1)
+        }
+        await images?.settle()
+        #expect(loader.requests == ["https://image.test/a.png"])
+        #expect(FileManager.default.fileExists(atPath: downloads.path))
+        images = nil
+        autoreleasepool {
+            windowController?.window?.close()
+            windowController = nil
+        }
+        #expect(!FileManager.default.fileExists(atPath: downloads.path))
+        for _ in 0..<100 where store != nil || controller != nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(controller == nil)
+        #expect(store == nil)
+    }
+
+    @Test func pagesShareOneWebSession() {
+        let first = ImageStore(folder: nil)
+        let second = ImageStore(folder: nil)
+        #expect((first.loader as? WebImageLoader) === WebImageLoader.shared)
+        #expect((second.loader as? WebImageLoader) === WebImageLoader.shared)
     }
 
     @Test func theWebLoaderSendsNothingPersonal() async throws {
@@ -426,7 +478,11 @@ final class ImageFolder {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 
-    deinit { try? FileManager.default.removeItem(at: url) }
+    deinit { remove() }
+
+    func remove() {
+        try? FileManager.default.removeItem(at: url)
+    }
 
     static func image(width: Int, height: Int, type: UTType = .png, pointsPerInch: Int? = nil, orientation: Int? = nil) throws -> Data {
         let context = CGContext(

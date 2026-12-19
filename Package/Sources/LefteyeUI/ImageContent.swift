@@ -18,7 +18,9 @@ final class ImageContent: BlockContent {
     private let look: Look
     private let sourceRange: Range<Int>
     private let altStart: Int?
-    private let store: ImageStore
+    private weak let store: ImageStore?
+
+    private var imageState: ImageState { store?.state(of: source) ?? .missing }
 
     var imageSources: [String] { [source] }
 
@@ -38,7 +40,7 @@ final class ImageContent: BlockContent {
     }
 
     var message: [TypesetText]? {
-        switch store.state(of: source) {
+        switch imageState {
         case .ready: nil
         case .missing: missing
         case .remote(_, let phase): remote[phase]
@@ -46,7 +48,7 @@ final class ImageContent: BlockContent {
     }
 
     func pictureFrame(forWidth width: CGFloat) -> CGRect? {
-        guard case .ready(let header) = store.state(of: source) else { return nil }
+        guard case .ready(let header) = imageState else { return nil }
         let available = max(1, min(width, look.image.maxWidth ?? width) - 2 * look.image.lineWidth)
         let natural = self.size?.size(natural: header.size, available: available, limit: look.image.htmlSizeLimit) ?? header.size
         let scale = min(1, available / natural.width)
@@ -80,7 +82,7 @@ final class ImageContent: BlockContent {
         }
         let border = look.image.lineWidth
         let frame = picture.offsetBy(dx: canvas.origin.x, dy: canvas.origin.y)
-        store.draw(
+        store?.draw(
             source, in: frame, radius: max(0, look.image.radius - border), placeholder: look.panel.fill ?? .clear,
             backdrop: look.backdrop, backdropRadius: max(0, look.image.radius - border), canvas.context)
         if border > 0 {
@@ -118,7 +120,7 @@ final class ImageContent: BlockContent {
 
     func imageClick(at point: CGPoint, width: CGFloat) -> ImageClick? {
         let frame = CGRect(x: 0, y: 0, width: width, height: height(forWidth: width))
-        return frame.contains(point) && store.state(of: source).isClickable ? .one(source) : nil
+        return frame.contains(point) && imageState.isClickable ? .one(source) : nil
     }
 
     func forgetImageSizes() {}
