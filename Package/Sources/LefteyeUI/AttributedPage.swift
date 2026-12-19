@@ -158,6 +158,13 @@ public final class AttributedPage {
         return writer.emptyBlock(in: context)
     }
 
+    var blockCount: Int { lengths.count }
+
+    func isInStep(withBlockCount count: Int) -> Bool {
+        guard !isOutOfStep, recorded.isEmpty, lengths.count == count, let length = storage.textStorage?.length else { return false }
+        return (starts.last.map { $0 + lengths[lengths.count - 1] } ?? 0) == length
+    }
+
     func range(ofBlock index: Int) -> NSRange {
         NSRange(location: starts[index], length: lengths[index])
     }

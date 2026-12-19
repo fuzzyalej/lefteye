@@ -124,6 +124,7 @@ private struct AppearancePane: View {
                 Text("Light").tag(AppearanceChoice.light)
                 Text("Dark").tag(AppearanceChoice.dark)
             }
+            .accessibilityLabel("Light or dark")
             LabeledContent("Text size") {
                 Slider(value: textStep, in: 0...Double(TextSize.all.count - 1), step: 1) {
                     Text("Text size")
@@ -133,6 +134,7 @@ private struct AppearancePane: View {
                     Image(systemName: "textformat.size.larger").accessibilityLabel("Bigger")
                 }
                 .labelsHidden()
+                .accessibilityValue(settings.textSize.spokenValue)
                 .frame(maxWidth: 260)
             }
             Picker("Page width", selection: $settings.pageWidth) {
@@ -141,12 +143,15 @@ private struct AppearancePane: View {
                 Text("Wide").tag(PageWidth.wide)
             }
             .pickerStyle(.segmented)
+            .accessibilityLabel("Page width")
             Picker("Dim bright images in dark mode", selection: $settings.imageDimming) {
                 Text("Never").tag(ImageDimming.never)
                 Text("In Lamp").tag(ImageDimming.inLamp)
                 Text("In all themes").tag(ImageDimming.inAllThemes)
             }
+            .accessibilityLabel("Dim bright images in dark mode")
             Toggle("Wrap long code lines", isOn: $settings.wrapsCode)
+                .accessibilityLabel("Wrap long code lines")
         }
     }
 
@@ -155,6 +160,10 @@ private struct AppearancePane: View {
             get: { Double(settings.textSize.step) },
             set: { settings.textSize = TextSize(step: Int($0.rounded())) ?? .medium })
     }
+}
+
+extension TextSize {
+    var spokenValue: String { "\(Int((scale * 100).rounded())) percent" }
 }
 
 private struct ThemeGrid: View {
@@ -259,10 +268,12 @@ private struct EditingPane: View {
     var body: some View {
         Section {
             Toggle("Check spelling while typing", isOn: $settings.checksSpelling)
+                .accessibilityLabel("Check spelling while typing")
             Toggle(isOn: $settings.usesSmartPunctuation) {
                 Text("Smart quotes and dashes")
                 Text("Changes text as you type it. Text that is already on the page stays as it is.")
             }
+            .accessibilityLabel("Smart quotes and dashes")
         }
     }
 }
@@ -276,15 +287,18 @@ private struct FilesPane: View {
                 Text("Open markdown files with Lefteye by default")
                 if let note = settings.defaultAppNote { Text(note) }
             }
+            .accessibilityLabel("Open markdown files with Lefteye by default")
             Picker("Load images from the web", selection: $settings.webImages) {
                 Text("On click").tag(WebImageLoading.onClick)
                 Text("Always").tag(WebImageLoading.always)
             }
+            .accessibilityLabel("Load images from the web")
             Picker("Reopen files from last time", selection: $settings.reopening) {
                 Text("Match the Mac").tag(Reopening.matchMac)
                 Text("Always").tag(Reopening.always)
                 Text("Never").tag(Reopening.never)
             }
+            .accessibilityLabel("Reopen files from last time")
         }
     }
 
@@ -302,6 +316,7 @@ private struct TerminalPane: View {
         Section {
             LabeledContent {
                 Button("Install…", action: installTerminalCommand)
+                    .accessibilityLabel("Install the lefteye command")
             } label: {
                 Text("Install the lefteye command")
                 Text("Opens files from Terminal: type lefteye followed by a file name.")

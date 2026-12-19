@@ -20,6 +20,7 @@ final class PageTextView: NSTextView {
     private var wideTables: [Int: WideTableView] = [:]
     var usesSmartPunctuation = false
     weak var finder: PageFinder?
+    private(set) lazy var accessibility = PageAccessibility(view: self)
 
     init(page: AttributedPage, model: PageModel) {
         self.page = page

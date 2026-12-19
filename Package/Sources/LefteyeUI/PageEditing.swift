@@ -82,6 +82,7 @@ extension PageTextView {
         editing.onModelChange?(restoring ? .restore(edits, cursor: cursor) : .edits(edits, cursor: cursor))
         editing.editCount += 1
         editing.typesBelowText = false
+        editing.skippedRanges = []
         return restoring ? model.restore(edits, cursor: cursor) : model.apply(edits, cursor: cursor)
     }
 
@@ -156,7 +157,7 @@ extension PageTextView {
         let deleted = string.isEmpty ? (rangesForUserTextChange ?? []).map(\.rangeValue) : []
         if deleted.count > 1, deleted.contains(range) {
             replaceThroughModel(deleted.map { ($0, "") })
-            editing.skippedRanges = deleted.filter { $0 != range }
+            skip(deleted.filter { $0 != range })
             return false
         }
         if !hasMarkedText() { forgetDistantLayoutBeforeEditing() }
@@ -167,6 +168,11 @@ extension PageTextView {
         }
         replaceThroughModel([range], with: [string])
         return false
+    }
+
+    private func skip(_ ranges: [NSRange]) {
+        editing.skippedRanges = ranges
+        Task { @MainActor [weak self] in self?.editing.skippedRanges = [] }
     }
 
     private func nativeSourceRange(_ range: NSRange, _ string: String) -> Range<Int>? {

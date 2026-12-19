@@ -92,10 +92,12 @@ extension PageTextView {
         }
         let wasActive = model.activeIndex != nil
         super.doCommand(by: selector)
+        editing.skippedRanges = []
         if wasActive, isMove { activateAtCaret() }
     }
 
     private func readingMove(_ name: String) -> Bool {
+        guard !accessibility.readsWithVoiceOver else { return false }
         switch name {
         case "moveLeft:", "moveRight:": activateInReading(atEnd: name == "moveRight:")
         case "moveUp:": scrollLineUp(nil)
@@ -187,6 +189,7 @@ extension PageTextView {
         endTyping()
         insertText("", replacementRange: range)
         endTyping()
+        editing.skippedRanges = []
     }
 
     override func paste(_ sender: Any?) {
@@ -247,10 +250,17 @@ extension PageTextView {
         let candidates = [index, index - 1].filter { $0 >= 0 && $0 < storage.length }
         for candidate in candidates {
             guard let destination = storage.attribute(.linkDestination, at: candidate, effectiveRange: nil) as? String else { continue }
-            open(LinkTarget(destination, relativeTo: baseURL))
+            openLink(destination: destination)
             return true
         }
         return false
+    }
+
+    @discardableResult
+    func openLink(destination: String) -> LinkTarget {
+        let target = LinkTarget(destination, relativeTo: baseURL)
+        open(target)
+        return target
     }
 
     func linkURL(_ destination: String) -> URL? {
