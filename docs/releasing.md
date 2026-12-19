@@ -16,6 +16,7 @@ Lefteye has no Apple Developer ID. The app is signed ad hoc and isn't notarized.
 - The GitHub CLI, signed in with push access to `fuzzyalej/lefteye` and `fuzzyalej/homebrew-tap`.
 - Accessibility and Automation permission for your terminal, under **System Settings** > **Privacy & Security**. The packaging test reads window names through System Events. macOS asks the first time you run it.
 - A committed working tree. `scripts/release.sh` stops if tracked files have uncommitted changes.
+- No Homebrew install of `lefteye`, and no tap named `lefteye-test/local`. The packaging test stops if either exists. Run `brew uninstall lefteye` first if needed.
 
 ## Build and test the release
 
@@ -29,14 +30,14 @@ Lefteye has no Apple Developer ID. The app is signed ad hoc and isn't notarized.
 
    The test runs `scripts/release.sh`, then checks the app, the disk image, and the formula. It installs the formula from a temporary local tap and checks the installed app's signature and quarantine attribute. It then opens a file in a copy of the app in a temporary folder. The copy has the bundle identifier `com.lefteye.packaging-test`, so the test doesn't touch your Lefteye preferences or Open Recent list. The test uninstalls the formula afterward. It removes the tap afterward, even if a step fails. The last line is `PASS`.
 
-`scripts/release.sh` writes these files to `build/release`:
+`scripts/release.sh` builds the Release configuration for Apple silicon and Intel (`arm64` and `x86_64`), checks that both binaries hold both architectures, and signs the app and the `lefteye` command ad hoc. It writes these files to `build/release`:
 
 - `Lefteye-<version>.tar.gz`
 - `Lefteye-<version>.dmg`
 
 It also writes the formula to `packaging/lefteye.rb`, with the release URL and the SHA-256 of the tarball. Git ignores this file. Builds aren't byte-for-byte reproducible, so upload the tarball from the same run that wrote the formula.
 
-The formula installs the tarball's single top-level entry, `Lefteye.app`. The repository has no `LICENSE` file, but the formula declares `license "MIT"`. Add `LICENSE` to the repository before you publish. Don't add it to the tarball unless you also change the formula to use `prefix.install "Lefteye.app"`.
+The formula installs the tarball's single top-level entry, `Lefteye.app`. If you add another file to the tarball, such as `LICENSE`, change the formula to use `prefix.install "Lefteye.app"`.
 
 ## Publish the release on GitHub
 
@@ -67,7 +68,7 @@ Install with Homebrew:
 
     brew install fuzzyalej/tap/lefteye
 
-Homebrew builds from source, so it requires the Xcode Command Line Tools. If you already ran **Install Terminal Command** in Lefteye, remove `/usr/local/bin/lefteye` first, or run `brew link --overwrite lefteye` after the install.
+The formula has no bottle, so Homebrew may ask for the Xcode Command Line Tools. If you already ran **Install Terminal Command** in Lefteye, remove `/usr/local/bin/lefteye` first, or run `brew link --overwrite lefteye` after the install.
 
 Or download the disk image. Lefteye isn't notarized, so macOS blocks it the first time you open it. To open it:
 
@@ -75,6 +76,8 @@ Or download the disk image. Lefteye isn't notarized, so macOS blocks it the firs
 1. Open **System Settings** > **Privacy & Security**.
 1. Under **Security**, select **Open Anyway**, then confirm.
 ```
+
+After the install steps, copy the **Known limits** list from the README into the release notes.
 
 ## Update the Homebrew tap
 
