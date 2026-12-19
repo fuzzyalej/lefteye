@@ -28,7 +28,9 @@ extension SelectionEditor {
         let cut = last.shown.isActive ? [0..<max(end, last.content.lowerBound)] : last.shown.map.sourceRanges(forDisplay: 0..<end)
         let cutEnd = cut.last?.upperBound ?? last.content.lowerBound
         let quotePrefixes = last.quoteDepth > first.quoteDepth ? last.prefixRanges(ofDepths: 0..<last.containers.count, after: cutEnd) : []
-        for range in cut + quotePrefixes { edits.remove((last.start + range.lowerBound)..<(last.start + range.upperBound)) }
+        var removed = EditList()
+        for range in cut + quotePrefixes { removed.remove(range) }
+        edits.append(last.keepingDelimiters(removed, removing: cut), movedBy: last.start, keepsCaret: false)
 
         let lastContentEnd = last.start + max(cutEnd, last.content.upperBound)
         if first.isSetextHeading { edits.insert(String(decoding: first.units[suffix], as: UTF16.self), at: lastContentEnd) }

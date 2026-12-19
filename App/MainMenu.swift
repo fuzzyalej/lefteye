@@ -64,6 +64,29 @@ enum MainMenu {
         menu.addItem(withTitle: "Paste", action: #selector(NSText.paste), keyEquivalent: "v")
         menu.addItem(withTitle: "Delete", action: #selector(NSText.delete), keyEquivalent: "")
         menu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll), keyEquivalent: "a")
+        menu.addItem(.separator())
+        let find = findMenu()
+        menu.addItem(withTitle: find.title, action: nil, keyEquivalent: "").submenu = find
+        return menu
+    }
+
+    private static func findMenu() -> NSMenu {
+        let menu = NSMenu(title: "Find")
+        let items: [(String, NSTextFinder.Action, String, NSEvent.ModifierFlags)] = [
+            ("Find…", .showFindInterface, "f", [.command]),
+            ("Find and Replace…", .showReplaceInterface, "f", [.command, .option]),
+            ("Find Next", .nextMatch, "g", [.command]),
+            ("Find Previous", .previousMatch, "G", [.command]),
+            ("Use Selection for Find", .setSearchString, "e", [.command]),
+        ]
+        for (title, action, key, modifiers) in items {
+            let item = menu.addItem(withTitle: title, action: #selector(NSTextView.performTextFinderAction(_:)), keyEquivalent: key)
+            item.tag = action.rawValue
+            item.keyEquivalentModifierMask = modifiers
+        }
+        menu.addItem(withTitle: "Jump to Selection", action: #selector(NSTextView.centerSelectionInVisibleArea(_:)), keyEquivalent: "j")
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Search Markdown Source", action: #selector(FindCommands.toggleSearchingMarkdownSource(_:)), keyEquivalent: "")
         return menu
     }
 

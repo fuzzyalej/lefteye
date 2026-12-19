@@ -7,6 +7,7 @@ public final class PageViewController: NSViewController {
     let baseURL: URL?
     let textView: PageTextView
     let scrollView = NSScrollView()
+    let finder: PageFinder
     private let titleLine = NSBox()
     var baseTheme: Theme
     var zoom = Zoom.standard
@@ -33,6 +34,8 @@ public final class PageViewController: NSViewController {
         page = AttributedPage(model: model, theme: theme, images: images)
         textView = PageTextView(page: page, model: model)
         textView.baseURL = baseURL
+        finder = PageFinder(textView: textView, container: scrollView)
+        textView.finder = finder
         super.init(nibName: nil, bundle: nil)
         images.onChange = { [weak self] change in self?.show(change) }
         page.isComposing = { [weak textView] in textView?.hasMarkedText() ?? false }
@@ -104,6 +107,12 @@ public final class PageViewController: NSViewController {
     }
 }
 
+extension PageViewController: FindCommands {
+    @objc public func toggleSearchingMarkdownSource(_ sender: Any?) {
+        finder.searchesSource.toggle()
+    }
+}
+
 extension PageViewController: NSMenuItemValidation {
     @objc public func makeTextBigger(_ sender: Any?) { use(zoom.bigger) }
     @objc public func makeTextSmaller(_ sender: Any?) { use(zoom.smaller) }
@@ -111,10 +120,13 @@ extension PageViewController: NSMenuItemValidation {
 
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(makeTextBigger): !textView.hasMarkedText() && zoom != zoom.bigger
-        case #selector(makeTextSmaller): !textView.hasMarkedText() && zoom != zoom.smaller
-        case #selector(makeTextStandardSize): !textView.hasMarkedText() && zoom != appliedOptions.textSize.zoom
-        default: true
+        case #selector(makeTextBigger): return !textView.hasMarkedText() && zoom != zoom.bigger
+        case #selector(makeTextSmaller): return !textView.hasMarkedText() && zoom != zoom.smaller
+        case #selector(makeTextStandardSize): return !textView.hasMarkedText() && zoom != appliedOptions.textSize.zoom
+        case #selector(toggleSearchingMarkdownSource(_:)):
+            menuItem.state = finder.searchesSource ? .on : .off
+            return true
+        default: return true
         }
     }
 

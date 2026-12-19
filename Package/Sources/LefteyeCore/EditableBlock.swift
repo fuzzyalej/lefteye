@@ -7,6 +7,7 @@ struct EditableBlock {
     let content: Range<Int>
     let length: Int
     let blocks: [RenderedBlock]
+    var typesPlaceholder = false
 
     init(_ index: Int, in page: Page) {
         let shown = page.blocks[index]
@@ -15,7 +16,7 @@ struct EditableBlock {
         blocks = page.blocks
         start = shown.block.range.lowerBound
         units = Array(shown.source.utf16)
-        inactive = shown.isActive ? page.render(shown.block, shown.source, isActive: false) : shown
+        inactive = page.inactiveRender(of: index)
         content = shown.isActive && shown.block.kind == .frontMatter ? shown.linesInside : inactive.map.content
         length = shown.text.utf16.count
     }
@@ -86,9 +87,18 @@ struct EditableBlock {
             let lines = VerbatimLines(units: units, prefix: prefix, added: added ?? prefix, showsPrefix: shown.isActive)
             return lines.edits(removing: ranges, typing: text, at: insertion)
         }
+        let typed = ranges.first { $0.lowerBound == insertion } ?? insertion..<insertion
         for range in ranges where range.lowerBound != insertion { edits.remove(range) }
-        edits.replace(ranges.first { $0.lowerBound == insertion } ?? insertion..<insertion, withTyped: text)
-        return edits
+        edits.replace(typed, withTyped: text)
+        return keepingDelimiters(edits, removing: ranges, typing: text, at: typed)
+    }
+
+    func keepingDelimiters(_ edits: EditList, removing ranges: [Range<Int>], typing text: String = "", at typed: Range<Int>? = nil) -> EditList {
+        guard !ranges.isEmpty, !shown.isActive, !shown.map.elements.isEmpty else { return edits }
+        var (repaired, after) = DelimiterRepair(self, removing: ranges, typing: typesPlaceholder ? "" : text, at: typed).edits()
+        repaired.append(edits, movedBy: 0)
+        repaired.append(after, movedBy: 0, keepsCaret: false)
+        return repaired
     }
 
     func editsTypingBelow(_ text: String) -> EditList {

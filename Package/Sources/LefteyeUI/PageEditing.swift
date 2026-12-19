@@ -95,6 +95,7 @@ extension PageTextView {
         defer { editing.syncDepth -= 1 }
         page.apply(changes, around: range)
         redrawBackground()
+        finder?.pageDidChange()
     }
 
     func select(source range: Range<Int>) {

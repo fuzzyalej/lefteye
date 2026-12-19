@@ -52,8 +52,8 @@ struct SelectionEditor {
 
     private init(_ page: Page, from start: DisplayPosition, to end: DisplayPosition, typing text: String) {
         self.page = page
-        first = EditableBlock(start.block, in: page)
-        last = start.block == end.block ? first : EditableBlock(end.block, in: page)
+        var first = EditableBlock(start.block, in: page)
+        var last = start.block == end.block ? first : EditableBlock(end.block, in: page)
         let crosses = first.index < last.index
         self.start = crosses ? first.outsideItsPrefix(start.offset) : start.offset
         self.end = crosses ? last.outsideItsPrefix(end.offset) : end.offset
@@ -62,6 +62,10 @@ struct SelectionEditor {
         let canLeaveSpaces = last.isText && [.textInOneBlock, .firstBlockAndStartOfLast].contains(situation) && self.end > self.start
         typesPlaceholder = isEmptying || text.isEmpty && canLeaveSpaces && last.holdsMarker
         self.text = typesPlaceholder ? Self.placeholder : text
+        first.typesPlaceholder = typesPlaceholder
+        last.typesPlaceholder = typesPlaceholder
+        self.first = first
+        self.last = last
     }
 
     private static func situation(_ first: EditableBlock, _ start: Int, _ last: EditableBlock, _ end: Int, in page: Page) -> Situation {

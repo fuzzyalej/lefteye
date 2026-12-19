@@ -19,6 +19,7 @@ final class PageTextView: NSTextView {
     private var drawnFrames: [Int: CGRect] = [:]
     private var wideTables: [Int: WideTableView] = [:]
     var usesSmartPunctuation = false
+    weak var finder: PageFinder?
 
     init(page: AttributedPage, model: PageModel) {
         self.page = page
@@ -55,6 +56,10 @@ final class PageTextView: NSTextView {
     override var undoManager: UndoManager? { nil }
 
     var editUndoManager: UndoManager? { undoManagerForEdits ?? window?.undoManager }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        validateWritingItem(item) ?? validateFinderItem(item) ?? super.validateUserInterfaceItem(item)
+    }
 
     func useTheme() {
         let layout = page.theme.layout

@@ -1,5 +1,5 @@
 @MainActor public final class PageModel {
-    private var page: Page
+    private(set) var page: Page
     private var version = 0
     private var latestParse: Parse?
 
@@ -12,6 +12,7 @@
     public var blocks: [RenderedBlock] { page.blocks }
     public var activeIndex: Int? { page.activeIndex }
     public var cursor: Int? { page.cursor }
+    public var editCount: Int { version }
 
     public init(source: String) {
         page = Page(source)

@@ -88,6 +88,15 @@ extension PageTextView: WritingCommands {
         SourceBlocks(model.blocks.lazy.map(\.block))
     }
 
+    func validateWritingItem(_ item: any NSValidatedUserInterfaceItem) -> Bool? {
+        switch item.action {
+        case #selector(toggleBold(_:)), #selector(toggleItalic(_:)), #selector(insertLink(_:)), #selector(toggleCheckbox(_:)):
+            return isEditable && !hasMarkedText()
+        default:
+            return nil
+        }
+    }
+
     @discardableResult
     private func write(_ command: Command) -> Bool {
         guard !hasMarkedText(), let result = command(model.source, sourceSelection, sourceBlocks) else { return false }

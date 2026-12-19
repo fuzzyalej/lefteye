@@ -3,6 +3,8 @@ import LefteyeCore
 
 @MainActor
 public final class AttributedPage {
+    private static let mostChangesEditedOneByOne = 32
+
     public let storage: NSTextContentStorage
     let images: ImageStore
 
@@ -87,10 +89,14 @@ public final class AttributedPage {
             return
         }
         storage.performEditingTransaction {
+            let isBatched = changes.count > Self.mostChangesEditedOneByOne
+            if isBatched { storage.textStorage?.beginEditing() }
+            defer { if isBatched { storage.textStorage?.endEditing() } }
             guard !isOutOfStep else { return catchUp() }
             var touched = TouchedBlocks(recorded)
             let hasNativeEdits = !recorded.isEmpty
             recorded = []
+            findStarts()
             for change in changes { replace(change, &touched) }
             findStarts()
             if hasNativeEdits { matchModel(touched.indices) }
@@ -288,7 +294,6 @@ extension AttributedPage {
     }
 
     private func replace(_ change: PageChange, _ touched: inout TouchedBlocks) {
-        findStarts()
         let replaced = change.replaced
         let texts = change.blocks.map(\.text)
         if contexts[replaced].contains(where: { $0?.kind == .linkDefinitions }) || change.blocks.contains(where: { $0.block.kind == .linkDefinitions }) {
@@ -308,10 +313,23 @@ extension AttributedPage {
             if isInsertionAtEnd || replaced.upperBound == lengths.count, replaced.lowerBound > 0 { contexts[replaced.lowerBound - 1] = nil }
         }
         lengths.replaceSubrange(replaced, with: texts.map(\.utf16.count))
+        updateStarts(replacing: replaced, count: texts.count)
         let offsets = replaced.count == texts.count ? Array(tableOffsets[replaced]) : Array(repeating: nil, count: texts.count)
         tableOffsets.replaceSubrange(replaced, with: offsets)
         contexts.replaceSubrange(replaced, with: Array(repeating: nil, count: texts.count))
         touched.replace(replaced, count: texts.count)
+    }
+
+    private func updateStarts(replacing replaced: Range<Int>, count: Int) {
+        guard !replaced.isEmpty, replaced.count == count, replaced.upperBound <= starts.count else { return findStarts() }
+        var start = starts[replaced.lowerBound]
+        for index in replaced {
+            starts[index] = start
+            start += lengths[index] + 1
+        }
+        let growth = start - (replaced.upperBound < starts.count ? starts[replaced.upperBound] : start)
+        guard growth != 0 else { return }
+        for index in replaced.upperBound..<starts.count { starts[index] += growth }
     }
 
     private func rangeWithSeparators(_ blocks: Range<Int>, isRemoval: Bool) -> Range<Int> {
@@ -445,6 +463,7 @@ private struct TouchedBlocks {
     }
 
     mutating func replace(_ range: Range<Int>, count: Int) {
+        guard count != range.count else { return indices.formUnion(range.lowerBound...(range.lowerBound + count)) }
         let growth = count - range.count
         let kept = indices.filter { !range.contains($0) }.map { $0 < range.lowerBound ? $0 : $0 + growth }
         indices = Set(kept).union(range.lowerBound...(range.lowerBound + count))

@@ -4,6 +4,7 @@ struct Page: Sendable {
     private(set) var activeIndex: Int?
     private(set) var cursor: Int?
     private(set) var definitions: LinkDefinitions
+    private var inactiveOfActive: RenderedBlock?
 
     init(_ source: String) {
         buffer = SourceBuffer(source)
@@ -90,6 +91,28 @@ extension Page {
         }
         activeIndex = index
         return changes + rerender(index, isActive: true)
+    }
+
+    mutating func show(_ rendered: RenderedBlock, at index: Int) {
+        let replaced = blocks[index]
+        blocks[index] = rendered
+        inactiveOfActive = rendered.isActive && !replaced.isActive ? replaced : nil
+        if rendered.isActive {
+            activeIndex = index
+        } else if activeIndex == index {
+            activeIndex = nil
+        }
+    }
+
+    func inactiveRender(of index: Int) -> RenderedBlock {
+        let shown = blocks[index]
+        guard shown.isActive else { return shown }
+        if let inactiveOfActive, inactiveOfActive.block == shown.block, inactiveOfActive.source == shown.source { return inactiveOfActive }
+        return render(shown.block, shown.source, isActive: false)
+    }
+
+    func activeRenders(of indices: [Int]) -> [RenderedBlock] {
+        BlockRenderer.render(indices.map { blocks[$0].block }, in: buffer.text, definitions: definitions) { _ in true }
     }
 
     private mutating func deactivate() -> [PageChange] {

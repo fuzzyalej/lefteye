@@ -12,7 +12,13 @@ public enum BlockRenderer {
     static func render(
         _ blocks: [Block], in source: String, definitions: LinkDefinitions, active: Int?
     ) -> [RenderedBlock] {
-        let drafts = blocks.enumerated().map { BlockDraft(BlockLines($1, in: source), isActive: $0 == active) }
+        render(blocks, in: source, definitions: definitions) { $0 == active }
+    }
+
+    static func render(
+        _ blocks: [Block], in source: String, definitions: LinkDefinitions, isActive: (Int) -> Bool
+    ) -> [RenderedBlock] {
+        let drafts = blocks.enumerated().map { BlockDraft(BlockLines($1, in: source), isActive: isActive($0)) }
         let projections = InlineBatch(drafts.map(\.inlineJob), definitions: definitions).project()
         return zip(drafts, projections).map { $0.rendered(with: $1) }
     }
