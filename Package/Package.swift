@@ -17,7 +17,11 @@ let package = Package(
             dependencies: [.product(name: "Markdown", package: "swift-markdown")]
         ),
         .target(name: "LefteyeUI", dependencies: ["LefteyeCore"]),
-        .testTarget(name: "LefteyeCoreTests", dependencies: ["LefteyeCore"]),
+        .testTarget(
+            name: "LefteyeCoreTests",
+            dependencies: ["LefteyeCore", .product(name: "Markdown", package: "swift-markdown")],
+            resources: [.copy("Fixtures")]
+        ),
         .testTarget(name: "LefteyeUITests", dependencies: ["LefteyeUI"]),
     ]
 )
